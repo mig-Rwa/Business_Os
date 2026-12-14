@@ -73,3 +73,11 @@ Responsibility: preserve durable choices and why they were made. Put requirement
 - Rationale: simple, enforceable invariants for the first native domain; avoids case-folding ambiguity until a normalization decision is approved.
 - Alternatives considered: no uniqueness constraint; application-only duplicate checks; case-insensitive uniqueness by default.
 - Consequences / follow-up: define display/normalization policy and decide whether case-insensitive uniqueness is required; add UI/chat parity and PostgreSQL verification.
+
+## D-011 — Server-rendered web and deterministic fake-model chat
+- Date/status: 2026-12-14; T-003 web/chat slice implemented with 7 tests.
+- Context and forces: the first usable slice needs a manual web path and a chat path that share the same authorization and proposal rules without depending on a paid model.
+- Decision: server-rendered Django views for customer list/search/proposal flows; chat uses a deterministic fake-model adapter that emits narrow intents; all mutations still require approval and execution; unsupported input falls back to manual guidance.
+- Rationale: proves the backend and UX path before adding provider/model complexity; keeps model output as untrusted input.
+- Alternatives considered: direct chat mutations without proposals; a live model adapter in the first slice; separate chat-only business logic.
+- Consequences / follow-up: add malformed/unavailable adapter behavior and policy-parity tests in T-006; verify PostgreSQL and deployment.

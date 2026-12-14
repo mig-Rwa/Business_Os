@@ -1,0 +1,51 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Business OS</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #f6f7f9; color: #1d2330; }
+    nav { display: flex; gap: 16px; align-items: center; padding: 12px 20px; background: #16213a; color: white; }
+    nav a, nav button { color: white; }
+    nav form { display: inline; margin: 0; }
+    nav button { background: transparent; border: 0; cursor: pointer; font: inherit; }
+    main { max-width: 1000px; margin: 24px auto; padding: 0 20px 40px; }
+    .card { background: white; border: 1px solid #d8dce3; border-radius: 8px; padding: 20px; margin-bottom: 20px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid #e4e7ec; }
+    th { background: #f0f3f7; }
+    button, input[type=submit] { background: #1f6feb; color: white; border: 0; border-radius: 4px; padding: 9px 14px; cursor: pointer; }
+    button.danger, input[type=submit].danger { background: #b42318; }
+    button.secondary, input[type=submit].secondary { background: #475467; }
+    input[type=text] { padding: 8px; border: 1px solid #b8c0cc; border-radius: 4px; min-width: 260px; }
+    .messages { list-style: none; padding: 12px 16px; border-radius: 6px; margin: 0 0 20px; }
+    .messages.success { background: #e7f6ec; color: #14532d; }
+    .messages.error { background: #feeceb; color: #7a1b12; }
+    pre { background: #f0f3f7; padding: 12px; overflow: auto; }
+    .muted { color: #5b6472; }
+  </style>
+</head>
+<body>
+<nav>
+  <a href="{% url 'dashboard' %}"><strong>Business OS</strong></a>
+  <a href="{% url 'customer_list' %}">Customers</a>
+  <a href="{% url 'chat' %}">Chat</a>
+  {% if user.is_authenticated %}
+    <span style="margin-left:auto">{{ user.username }}</span>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Log out</button></form>
+  {% else %}
+    <a href="{% url 'login' %}" style="margin-left:auto">Log in</a>
+  {% endif %}
+</nav>
+<main>
+  {% if messages %}
+    <ul class="messages">
+      {% for message in messages %}<li class="{{ message.tags }}">{{ message }}</li>{% endfor %}
+    </ul>
+  {% endif %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

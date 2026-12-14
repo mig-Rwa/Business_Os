@@ -1,0 +1,13 @@
+{% extends 'core/base.html' %}
+{% block content %}
+<div class="card">
+  <h1>Chat</h1>
+  <form method="post">
+    {% csrf_token %}
+    <input type="text" name="message" value="{{ message }}" placeholder="e.g. create customer Acme" style="min-width: 60%">
+    <input type="submit" value="Send">
+  </form>
+  <div style="margin-top: 20px">{{ response }}</div>
+  <p class="muted">Chat prepares proposals; it does not execute mutations without approval.</p>
+</div>
+{% endblock %}

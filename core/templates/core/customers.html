@@ -1,0 +1,40 @@
+{% extends 'core/base.html' %}
+{% block content %}
+<div class="card">
+  <h1>Customers</h1>
+  <p class="muted">{{ result.total }} total</p>
+
+  <form method="get" action="{% url 'customer_list' %}">
+    <input type="text" name="q" value="{{ query }}" placeholder="Search customer name">
+    <input type="submit" value="Search">
+  </form>
+
+  <p style="margin-top: 16px">
+    <a href="{% url 'customer_propose' %}">Prepare customer proposal</a> |
+    <a href="{% url 'chat' %}">Use chat</a>
+  </p>
+
+  <table>
+    <thead><tr><th>Name</th><th>Proposal</th></tr></thead>
+    <tbody>
+      {% for item in result.items %}
+        <tr>
+          <td>{{ item.name }}</td>
+          <td><a href="{% url 'customer_update_propose' customer_id=item.customer_id %}">Prepare update</a></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="2">No customers found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <p>
+    {% if result.offset > 0 %}
+      <a href="?q={{ query|urlencode }}&offset={{ result.offset|add:-50 }}">Previous</a>
+    {% endif %}
+    {% if result.offset|add:result.limit < result.total %}
+      | <a href="?q={{ query|urlencode }}&offset={{ result.offset|add:result.limit }}">Next</a>
+    {% endif %}
+  </p>
+</div>
+{% endblock %}

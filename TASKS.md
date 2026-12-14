@@ -26,10 +26,10 @@ Responsibility: track actionable work, owners, dependencies, and completion. Ref
 
 - [ ] T-003 — Native customer domain operations and common typed registry.
   - Owner: Engineering team (TBD)
-  - Status: Customer backend slice implemented: tenant-scoped list/search/get, create/update through proposals, exact-name duplicate rejection, and cross-tenant not-found behavior. Web/chat UI and full manual/chat policy parity remain.
+  - Status: Customer web/chat slice implemented: login, tenant-scoped list/search, create/update proposal flows, approve/execute/reject, and fake-model chat with manual fallback. Full policy-parity hardening and malformed/failure cases remain.
   - Depends on: T-001; T-002 for mutation paths
   - Acceptance reference: A01-A04 as applicable; duplicates, search/list scope, and manual/chat policy parity.
-  - Decision references: D-001, D-003, D-004, D-010
+  - Decision references: D-001, D-003, D-004, D-010, D-011
 
 - [ ] T-004 — Declarative module draft, validation, preview, version, and approval-gated activation.
   - Owner: Engineering team (TBD)

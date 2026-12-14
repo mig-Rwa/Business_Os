@@ -1,0 +1,49 @@
+{% extends 'core/base.html' %}
+{% block content %}
+<h1>Proposal {{ proposal.id }}</h1>
+<div class="card">
+  <p><strong>Operation:</strong> {{ proposal.operation }}<br>
+     <strong>Status:</strong> {{ proposal.get_status_display }}</p>
+  <h2>Payload</h2>
+  <pre>{{ proposal.payload }}</pre>
+  <p><strong>Target:</strong> {{ proposal.target_type|default:"-" }} {{ proposal.target_id|default:"" }}<br>
+     <strong>Created:</strong> {{ proposal.created_at }}<br>
+     <strong>Expires:</strong> {{ proposal.expires_at }}</p>
+</div>
+
+{% if proposal.status == 'pending' %}
+  <div class="card">
+    <h2>Approval required</h2>
+    <form method="post" action="{% url 'proposal_approve' proposal_id=proposal.id %}">
+      {% csrf_token %}
+      <input type="submit" value="Approve proposal">
+    </form>
+    <form method="post" action="{% url 'proposal_reject' proposal_id=proposal.id %}" style="display: inline">
+      {% csrf_token %}
+      <input class="danger" type="submit" value="Reject proposal">
+    </form>
+  </div>
+{% elif proposal.status == 'approved' %}
+  <div class="card">
+    <h2>Execute</h2>
+    <p class="muted">Execution revalidates permissions, approval, expiry, and target version.</p>
+    <form method="post" action="{% url 'proposal_execute' proposal_id=proposal.id %}">
+      {% csrf_token %}
+      <input type="hidden" name="idempotency_key" value="{{ idempotency_key }}">
+      <input type="hidden" name="request_id" value="{{ request_id }}">
+      <input type="submit" value="Execute proposal">
+    </form>
+  </div>
+{% endif %}
+
+{% if execution %}
+  <div class="card">
+    <h2>Execution</h2>
+    <p><strong>Status:</strong> {{ execution.get_status_display }}</p>
+    {% if execution.error %}<p><strong>Error:</strong> {{ execution.error }}</p>{% endif %}
+    {% if execution.result %}<pre>{{ execution.result }}</pre>{% endif %}
+  </div>
+{% endif %}
+
+<p><a href="{% url 'customer_list' %}">Back to customers</a></p>
+{% endblock %}

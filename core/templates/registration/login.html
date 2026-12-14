@@ -1,0 +1,15 @@
+{% extends 'core/base.html' %}
+{% block content %}
+<div class="card" style="max-width: 420px">
+  <h1>Log in</h1>
+  <form method="post">
+    {% csrf_token %}
+    <p><label for="username">Username</label><br>
+      <input type="text" name="username" id="username" autofocus required></p>
+    <p><label for="password">Password</label><br>
+      <input type="password" name="password" id="password" required></p>
+    {% if form.errors %}<p class="muted">Invalid username or password.</p>{% endif %}
+    <input type="submit" value="Log in">
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,313 @@
+import uuid
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+
+from core.access import AccessDenied, Permission, Principal
+from core.customers import get_customer, list_customers
+from core.fake_model import FakeModelAdapter
+from core.models import Customer, Membership, Proposal
+from core.proposals import (
+    ProposalError,
+    approve_proposal,
+    create_proposal,
+    execute_proposal,
+    reject_proposal,
+)
+from core.services import require_permission, resolve_user_tenant_context
+
+
+def _principal(request) -> Principal:
+    return Principal(pk=str(request.user.pk))
+
+
+def _context(request):
+    membership = (
+        Membership.objects.filter(user=request.user, is_active=True)
+        .select_related('tenant')
+        .order_by('created_at')
+        .first()
+    )
+    if membership is None:
+        raise PermissionDenied('No active tenant membership')
+    return resolve_user_tenant_context(request.user, membership.tenant_id)
+
+
+def _int_param(request, name: str, default: int) -> int:
+    try:
+        return int(request.GET.get(name, default))
+    except (TypeError, ValueError):
+        return default
+
+
+@login_required
+def dashboard(request):
+    return redirect('customer_list')
+
+
+@login_required
+def customer_list(request):
+    context = _context(request)
+    principal = _principal(request)
+    query = request.GET.get('q')
+    try:
+        result = list_customers(
+            principal,
+            context,
+            query=query,
+            limit=_int_param(request, 'limit', 50),
+            offset=_int_param(request, 'offset', 0),
+        )
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        result = list_customers(principal, context, limit=50, offset=0)
+    except AccessDenied:
+        raise PermissionDenied('Access denied') from None
+
+    return render(
+        request,
+        'core/customers.html',
+        {'result': result, 'query': query or ''},
+    )
+
+
+@login_required
+def customer_propose(request):
+    context = _context(request)
+    principal = _principal(request)
+
+    if request.method == 'POST':
+        name = request.POST.get('name', '')
+        try:
+            proposal = create_proposal(
+                principal,
+                context,
+                operation='customer.create',
+                payload={'name': name},
+            )
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        except AccessDenied:
+            messages.error(request, 'Access denied')
+        else:
+            messages.success(request, 'Proposal prepared. Review it before execution.')
+            return redirect('proposal_detail', proposal_id=proposal.id)
+
+    return render(
+        request,
+        'core/customer_form.html',
+        {'mode': 'create', 'customer': None, 'name': request.POST.get('name', '')},
+    )
+
+
+@login_required
+def customer_update_propose(request, customer_id):
+    context = _context(request)
+    principal = _principal(request)
+
+    if request.method == 'POST':
+        name = request.POST.get('name', '')
+        try:
+            customer = get_customer(principal, context, customer_id)
+            proposal = create_proposal(
+                principal,
+                context,
+                operation='customer.update',
+                payload={'customer_id': customer_id, 'name': name},
+                target_id=customer_id,
+            )
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        except AccessDenied:
+            messages.error(request, 'Access denied')
+        else:
+            messages.success(request, 'Proposal prepared. Review it before execution.')
+            return redirect('proposal_detail', proposal_id=proposal.id)
+
+    try:
+        customer = get_customer(principal, context, customer_id)
+    except ValueError:
+        messages.error(request, 'Customer not found')
+        customer = None
+
+    return render(
+        request,
+        'core/customer_form.html',
+        {
+            'mode': 'update',
+            'customer': customer,
+            'name': request.POST.get('name', customer['name'] if customer else ''),
+        },
+    )
+
+
+@login_required
+def proposal_detail(request, proposal_id):
+    context = _context(request)
+    principal = _principal(request)
+    proposal = get_object_or_404(Proposal, pk=proposal_id, tenant_id=context.tenant_id)
+    permission = (
+        Permission.CUSTOMER_READ
+        if proposal.operation.startswith('customer.')
+        else Permission.AUDIT_READ
+    )
+    try:
+        require_permission(principal, context, permission)
+    except AccessDenied:
+        raise PermissionDenied('Access denied') from None
+
+    return render(
+        request,
+        'core/proposal_detail.html',
+        {
+            'proposal': proposal,
+            'execution': getattr(proposal, 'execution', None),
+            'idempotency_key': uuid.uuid4().hex,
+            'request_id': uuid.uuid4(),
+        },
+    )
+
+
+@login_required
+def proposal_approve(request, proposal_id):
+    context = _context(request)
+    principal = _principal(request)
+    proposal = get_object_or_404(Proposal, pk=proposal_id, tenant_id=context.tenant_id)
+
+    if request.method != 'POST':
+        return redirect('proposal_detail', proposal_id=proposal.id)
+
+    try:
+        approve_proposal(principal, context, str(proposal.id))
+    except ProposalError as exc:
+        messages.error(request, str(exc))
+    except AccessDenied:
+        messages.error(request, 'Access denied')
+    else:
+        messages.success(request, 'Proposal approved.')
+    return redirect('proposal_detail', proposal_id=proposal.id)
+
+
+@login_required
+def proposal_execute(request, proposal_id):
+    context = _context(request)
+    principal = _principal(request)
+    proposal = get_object_or_404(Proposal, pk=proposal_id, tenant_id=context.tenant_id)
+
+    if request.method != 'POST':
+        return redirect('proposal_detail', proposal_id=proposal.id)
+
+    try:
+        execute_proposal(
+            principal,
+            context,
+            str(proposal.id),
+            idempotency_key=request.POST.get('idempotency_key', ''),
+            request_id=request.POST.get('request_id', ''),
+        )
+    except ProposalError as exc:
+        messages.error(request, str(exc))
+    except AccessDenied:
+        messages.error(request, 'Access denied')
+    else:
+        messages.success(request, 'Proposal executed successfully.')
+    return redirect('proposal_detail', proposal_id=proposal.id)
+
+
+@login_required
+def proposal_reject(request, proposal_id):
+    context = _context(request)
+    principal = _principal(request)
+    proposal = get_object_or_404(Proposal, pk=proposal_id, tenant_id=context.tenant_id)
+
+    if request.method != 'POST':
+        return redirect('proposal_detail', proposal_id=proposal.id)
+
+    try:
+        reject_proposal(principal, context, str(proposal.id))
+    except ProposalError as exc:
+        messages.error(request, str(exc))
+    except AccessDenied:
+        messages.error(request, 'Access denied')
+    else:
+        messages.success(request, 'Proposal rejected.')
+    return redirect('proposal_detail', proposal_id=proposal.id)
+
+
+@login_required
+def chat(request):
+    context = _context(request)
+    principal = _principal(request)
+    response = 'How can I help?'
+    message = ''
+
+    if request.method == 'POST':
+        message = request.POST.get('message', '')
+        intent = FakeModelAdapter().parse(message)
+
+        if intent is None or intent.action == 'help':
+            response = (
+                'I can help list customers, prepare a customer-creation proposal, '
+                'or prepare a rename proposal. Use the customer dashboard for direct management.'
+            )
+        elif intent.action == 'list_customers':
+            try:
+                result = list_customers(principal, context, limit=10)
+            except AccessDenied:
+                response = 'Access denied'
+            else:
+                names = ', '.join(item['name'] for item in result['items'][:10])
+                response = f"You have {result['total']} customers. First ten: {names or 'none'}."
+        elif intent.action == 'create_customer':
+            try:
+                proposal = create_proposal(
+                    principal,
+                    context,
+                    operation='customer.create',
+                    payload={'name': intent.name},
+                )
+            except ValueError as exc:
+                response = f'I could not prepare that proposal: {exc}'
+            except AccessDenied:
+                response = 'Access denied'
+            else:
+                url = reverse('proposal_detail', args=[str(proposal.id)])
+                response = (
+                    f'I prepared a proposal to create customer "{intent.name}". '
+                    f'Review and approve it here: {url}'
+                )
+        elif intent.action == 'rename_customer':
+            customer = Customer.objects.filter(
+                tenant_id=context.tenant_id,
+                name__iexact=intent.old_name,
+            ).first()
+            if customer is None:
+                response = f'I could not find a customer named "{intent.old_name}" in this tenant.'
+            else:
+                try:
+                    proposal = create_proposal(
+                        principal,
+                        context,
+                        operation='customer.update',
+                        payload={'customer_id': str(customer.id), 'name': intent.new_name},
+                        target_id=str(customer.id),
+                    )
+                except ValueError as exc:
+                    response = f'I could not prepare that proposal: {exc}'
+                except AccessDenied:
+                    response = 'Access denied'
+                else:
+                    url = reverse('proposal_detail', args=[str(proposal.id)])
+                    response = (
+                        f'I prepared a proposal to rename "{customer.name}" to "{intent.new_name}". '
+                        f'Review and approve it here: {url}'
+                    )
+
+    return render(
+        request,
+        'core/chat.html',
+        {'response': response, 'message': message},
+    )
