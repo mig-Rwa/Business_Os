@@ -1,0 +1,75 @@
+# Decision log
+
+Responsibility: preserve durable choices and why they were made. Put requirements in `SPEC.md` and work status in `STATE.md` or `TASKS.md`.
+
+## D-001 — Modular monolith and provisional web stack
+- Date/status: 2026-12-14; T-001 stack selected, server-rendered UI remains provisional.
+- Context and forces: one backend must serve native and dynamic modules through the same authorization path; avoid speculative infrastructure.
+- Decision: use one modular backend and PostgreSQL. Django 5.2.20 is the selected foundation for T-001; begin with server-rendered UI and a small typed API. Defer React unless team standards or validated UI needs justify it.
+- Rationale: lowest operational complexity for the first vertical slice; no microservices, broker, graph DB, or multi-agent runtime.
+- Alternatives considered: Django/DRF plus React from day one; distributed services.
+- Consequences / follow-up: current tests use SQLite with synthetic data only; verify the production PostgreSQL path and RLS/transaction context before relying on them.
+
+## D-002 — Hybrid dynamic storage
+- Date/status: 2026-12-14; plan approved.
+- Context and forces: dynamic fields need flexibility, but uniqueness, relationships, filtering, and tenant isolation must remain enforceable.
+- Decision: relational, versioned module metadata; tenant-scoped JSONB record payloads; typed relational relationships; and database-enforced unique-value projection for declared unique fields. Start with bounded field/filter types. No tenant/model-generated DDL.
+- Rationale: JSONB alone cannot safely provide the required generic uniqueness and references; EAV adds query/type complexity; per-module tables make schema lifecycle and DDL unsafe.
+- Alternatives considered: pure JSONB, EAV, physical table per dynamic module.
+- Consequences / follow-up: define canonical normalization, null/missing behavior, stable field IDs, typed reference constraints, and safe additive-version semantics before implementation.
+
+## D-003 — Shared tenant-scoped relational storage
+- Date/status: 2026-12-14; plan approved.
+- Context and forces: initial product needs straightforward operation while making tenant escape difficult.
+- Decision: shared PostgreSQL tables with non-null tenant identifiers, server-derived tenant context, authorization in domain/repository boundaries, and composite tenant-scoped constraints. Use PostgreSQL RLS as defense in depth only with transaction-local context, a non-owner runtime role, and connection-pool tests.
+- Rationale: balances simplicity and isolation without treating RLS as the only control.
+- Alternatives considered: per-tenant database/schema; application-only scoping; RLS-only scoping.
+- Consequences / follow-up: test missing context, pooled connection reuse, joins, workers, reports, and runtime-role bypass before rollout.
+
+## D-004 — Exact approval and repeat-safe execution
+- Date/status: 2026-12-14; implemented in T-002 with 14 passing tests; PostgreSQL concurrency verification pending.
+- Context and forces: human authority, stale proposals, revocation, and duplicate requests must be handled deterministically.
+- Decision: proposals remain separate from records; approvals bind tenant, actor/origin, operation/schema version, canonical payload hash, target versions, and expiry. Execution reauthorizes and serializes relevant membership/schema/target changes, atomically claims the proposal, applies domain changes, writes audit, and persists an idempotent result in one transaction.
+- Rationale: approval is not a permission grant; replay and time-of-check/time-of-use races must not create duplicate or unauthorized effects.
+- Alternatives considered: prompt-based confirmation without a persisted exact proposal; app-only replay checks.
+- Consequences / follow-up: implement transaction and concurrent-race tests before chat mutations; external side effects remain out of the first slice.
+
+## D-005 — Minimal AI routing
+- Date/status: 2026-12-14; plan approved.
+- Context and forces: model flexibility is needed without giving the model operational authority or adding costly runtime complexity.
+- Decision: fake adapter first; one provider-independent adapter boundary later; deterministic backend owns policy, validation, queries, calculations, and execution. Use static task-based model routing only after evaluation; no separate specialist processes in the first slice.
+- Rationale: avoids provider lock-in and unbounded agents while preserving manual fallback.
+- Alternatives considered: multiple autonomous specialist agents; model-decided authorization; live-provider dependency in core tests.
+- Consequences / follow-up: minimize prompts, record only safe usage metrics, and evaluate data processing/transfer before sending personal data to any provider.
+
+## D-006 — Rwanda first market and personal-data residency gate
+- Date/status: 2026-12-14; Rwanda selected by owner; legal implementation details require qualified review.
+- Context and forces: Rwanda is the first pilot market. The Data Protection & Privacy Office's published law text says personal data is stored in Rwanda and storage outside Rwanda is permitted only with a valid registration certificate authorizing it; its guidance also sets conditions for transfers outside Rwanda and written contracts for relevant third-party access/transfers. See https://dpo.gov.rw/dpp-law/sharing-transferstorage-and-retention-of-personal-data and https://dpo.gov.rw/dpp-law/registration-of-a-data-controller-and-a-data-processor.
+- Decision: default personal-data storage to Rwanda. Before production, inventory database, files, backups, logs, support access, model prompts, and messaging flows; obtain legal/DPO confirmation of registrations, transfer/storage authorization, and contracts as applicable. Do not assume a foreign cloud or AI API is permitted.
+- Rationale: data residency and transfer constraints affect provider choice and model routing; the exact legal application is not decided by this architecture plan.
+- Alternatives considered: choose a foreign managed provider first and seek approval later; assume consent alone covers every flow.
+- Consequences / follow-up: keep deployment boundaries portable; production provider selection and personal-data processing remain gated. This is not a legal opinion.
+
+## D-007 — Web first; Telegram gated
+- Date/status: 2026-12-14; plan approved.
+- Context and forces: remote operation is valuable, but identity linking, replay, and cross-border data flows need proven controls.
+- Decision: web UI and web chat first using the common backend; Telegram only after backend security and Rwanda data-flow review. Future linking must bind to an existing authenticated account through a short-lived single-use flow; chat ID/phone number alone is not authority.
+- Rationale: proves the backend before adding webhook and messaging risk.
+- Alternatives considered: production Telegram integration in the first slice.
+- Consequences / follow-up: test webhook authenticity, deduplication, unlink/revocation, and exact approval presentation before enabling.
+
+## D-008 — Principal-bound authorization and membership-linked audit
+- Date/status: 2026-12-14; T-001 security review addressed.
+- Context and forces: a tenant context is a derived scope, not a grant; audit rows must not allow inconsistent tenant/actor pairs; environment mistakes must fail closed.
+- Decision: authorization requires an authenticated Principal bound to the server-resolved TenantContext; audit events reference the Membership (and therefore derive tenant and actor through that row); APP_ENV must be explicit and production refuses SQLite; audit resource IDs are opaque UUIDs; audit updates/deletes are blocked through the model and queryset.
+- Rationale: prevents forged context use, removes redundant tenant/actor columns, and keeps audit consistency enforceable by foreign keys while retaining application-level append-only checks.
+- Alternatives considered: trusting context alone; storing tenant/actor separately without consistency checks; defaulting APP_ENV to local.
+- Consequences / follow-up: PostgreSQL verification must confirm constraints, transaction behavior, and append-only DB controls; application-level append-only remains until a DB trigger is proven.
+
+## D-010 — Tenant-scoped customer reads and exact-name uniqueness
+- Date/status: 2026-12-14; T-003 customer backend slice implemented with 5 tests.
+- Context and forces: customer lists/search must never leak another tenant; duplicate names need deterministic handling without partial writes.
+- Decision: customer reads are scoped by the server-resolved tenant and permissioned; create/update go through proposals; customer name is unique per tenant using a database constraint; duplicate or cross-tenant targets fail without partial writes.
+- Rationale: simple, enforceable invariants for the first native domain; avoids case-folding ambiguity until a normalization decision is approved.
+- Alternatives considered: no uniqueness constraint; application-only duplicate checks; case-insensitive uniqueness by default.
+- Consequences / follow-up: define display/normalization policy and decide whether case-insensitive uniqueness is required; add UI/chat parity and PostgreSQL verification.

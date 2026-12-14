@@ -1,0 +1,61 @@
+# Task list
+
+Responsibility: track actionable work, owners, dependencies, and completion. Reference requirements and decisions instead of copying them here.
+
+## Tasks
+
+- [x] T-000 — Complete Phase 0 product/architecture discovery and select Rwanda as the first-market target.
+  - Owner: Engineering manager / product owner
+  - Depends on: Product brief review
+  - Acceptance reference: `SPEC.md`; `docs/product/MVP.md`; Rwanda DPO evidence recorded in D-006
+  - Decision references: D-001 through D-007
+
+- [ ] T-001 — Tenant identity, membership, authorization, and audit foundation.
+  - Owner: Engineering team (TBD)
+  - Status: Implementation and security review complete; T-001 approved by owner on 2026-12-14. Principal-bound authorization, membership-linked audit, fail-closed APP_ENV, opaque audit resource IDs, and append-only queryset/model tests are implemented. PostgreSQL/RLS verification is pending a local database service.
+  - Depends on: Owner approval received; write-enabled external-agent workflow remains unvalidated and is not being used.
+  - Acceptance reference: `SPEC.md` quality constraints; A01, A02, A14 in `docs/product/MVP.md`; tests for missing tenant context, cross-tenant IDs, restricted fields, and revocation before execution.
+  - Decision references: D-003, D-004, D-006, D-008
+
+- [ ] T-002 — Exact proposal, approval, execution, audit, and idempotency service.
+  - Owner: Engineering team (TBD)
+  - Status: Implementation and tests complete; 14 proposal/approval/execution tests pass. PostgreSQL transaction-isolation and concurrency verification is pending a local database service.
+  - Depends on: T-001
+  - Acceptance reference: A03, A04, A10, A14; concurrent approval claim, changed payload/target, expiry, replay, transaction rollback, and revocation-race tests.
+  - Decision references: D-004, D-008
+
+- [ ] T-003 — Native customer domain operations and common typed registry.
+  - Owner: Engineering team (TBD)
+  - Status: Customer backend slice implemented: tenant-scoped list/search/get, create/update through proposals, exact-name duplicate rejection, and cross-tenant not-found behavior. Web/chat UI and full manual/chat policy parity remain.
+  - Depends on: T-001; T-002 for mutation paths
+  - Acceptance reference: A01-A04 as applicable; duplicates, search/list scope, and manual/chat policy parity.
+  - Decision references: D-001, D-003, D-004, D-010
+
+- [ ] T-004 — Declarative module draft, validation, preview, version, and approval-gated activation.
+  - Owner: Engineering team (TBD)
+  - Depends on: T-001-T-003
+  - Acceptance reference: A05, A06, A09, A15; drafts expose no tools; exact definition hash; activation atomic; only a bounded additive optional change initially.
+  - Decision references: D-002, D-004
+
+- [ ] T-005 — Equipment dynamic records, typed customer relationship, unique serials, and scoped counts.
+  - Owner: Engineering team (TBD)
+  - Depends on: T-004
+  - Acceptance reference: A07, A08, A13; concurrent duplicate serial, wrong-type/cross-tenant/dangling reference, invalid date, rollback, and fixture-count tests.
+  - Decision references: D-002, D-003
+
+- [ ] T-006 — Web dashboard and web chat using the same registry, with fake-model failure and malformed-output behavior.
+  - Owner: Engineering team (TBD)
+  - Depends on: T-003-T-005
+  - Acceptance reference: A02, A11, A15; model unavailable/malformed, prompt injection, and manual fallback tests.
+  - Decision references: D-001, D-005
+
+- [ ] T-007 — Telegram identity linking and webhook integration after backend and Rwanda data-flow gates.
+  - Owner: Engineering team (TBD)
+  - Depends on: T-001-T-006; legal/DPO review of provider and personal-data flows.
+  - Acceptance reference: A12; verified linking, webhook authenticity, duplicate delivery, unlinked user denial, unlink/revocation, and exact remote approval tests.
+  - Decision references: D-006, D-007
+
+## Gates
+- No production personal-data storage/transfer outside Rwanda before applicable legal/DPO review and authorization.
+- No Copilot write-enabled run until its tool restrictions are verified; no agent write mode until validated in a disposable repository and explicitly authorized.
+- No production rollout until tenant isolation, authorization, idempotency, privacy, backup/restore, and operational gates pass.
