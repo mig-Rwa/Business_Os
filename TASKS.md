@@ -31,11 +31,12 @@ Responsibility: track actionable work, owners, dependencies, and completion. Ref
   - Acceptance reference: A01-A04 as applicable; duplicates, search/list scope, and manual/chat policy parity.
   - Decision references: D-001, D-003, D-004, D-010, D-011
 
-- [ ] T-004 — Declarative module draft, validation, preview, version, and approval-gated activation.
+- [x] T-004 — Declarative module draft, validation, preview, version, and approval-gated activation.
   - Owner: Engineering team (TBD)
-  - Depends on: T-001-T-003
+  - Status: Backend slice implemented: bounded JSON validation, exact definition hash, draft-only storage, tenant-scoped preview, and owner-approved `module.activate` execution. Activation is atomic and blocks tampered hashes or duplicate active keys. No module UI, version/evolution path, or equipment records yet.
+  - Depends on: T-001; T-002 for approval-gated execution
   - Acceptance reference: A05, A06, A09, A15; drafts expose no tools; exact definition hash; activation atomic; only a bounded additive optional change initially.
-  - Decision references: D-002, D-004
+  - Decision references: D-002, D-004, D-012
 
 - [ ] T-005 — Equipment dynamic records, typed customer relationship, unique serials, and scoped counts.
   - Owner: Engineering team (TBD)

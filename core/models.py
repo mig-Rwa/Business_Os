@@ -113,6 +113,62 @@ class Customer(models.Model):
         return self.name
 
 
+class ModuleDefinition(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = 'draft', 'Draft'
+        ACTIVE = 'active', 'Active'
+        RETIRED = 'retired', 'Retired'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey(
+        Tenant,
+        on_delete=models.PROTECT,
+        related_name='module_definitions',
+    )
+    key = models.CharField(max_length=50)
+    label = models.CharField(max_length=120)
+    schema_version = models.PositiveIntegerField(default=1)
+    definition = models.JSONField()
+    definition_hash = models.CharField(max_length=64)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.DRAFT,
+    )
+    created_by = models.ForeignKey(
+        Membership,
+        on_delete=models.PROTECT,
+        related_name='module_drafts',
+    )
+    approved_by = models.ForeignKey(
+        Membership,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='module_approvals',
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+    activated_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ('-created_at', 'id')
+        constraints = [
+            models.UniqueConstraint(
+                fields=('tenant', 'key'),
+                name='uniq_module_tenant_key',
+            ),
+            models.CheckConstraint(
+                condition=Q(status__in=('draft', 'active', 'retired')),
+                name='module_status_valid',
+            ),
+        ]
+        indexes = [
+            models.Index(fields=('tenant', 'status'), name='module_tenant_status_idx'),
+        ]
+
+
 class Proposal(models.Model):
     class Status(models.TextChoices):
         PENDING = 'pending', 'Pending'

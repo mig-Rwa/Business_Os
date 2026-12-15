@@ -81,3 +81,11 @@ Responsibility: preserve durable choices and why they were made. Put requirement
 - Rationale: proves the backend and UX path before adding provider/model complexity; keeps model output as untrusted input.
 - Alternatives considered: direct chat mutations without proposals; a live model adapter in the first slice; separate chat-only business logic.
 - Consequences / follow-up: add malformed/unavailable adapter behavior and policy-parity tests in T-006; verify PostgreSQL and deployment.
+
+## D-012 — Bounded declarative module definitions and owner-gated activation
+- Date/status: 2026-12-14; T-004 backend slice implemented with 9 tests.
+- Context and forces: the module engine must allow safe extensions without arbitrary code, direct DB writes, or activation bypassing approval.
+- Decision: module definitions are validated, bounded JSON (schema version 1; bounded scalar/enum/reference fields; optional list/access metadata) and stored as a draft with a canonical SHA-256 definition hash. Activation is an owner-approved `module.activate` proposal; the execution handler re-reads the draft, rechecks the hash and status, and refuses another active module with the same tenant/key.
+- Rationale: keeps the engine declarative and approval-gated while avoiding dynamic code execution and ad-hoc database changes.
+- Alternatives considered: unrestricted JSON definitions, executable module code, direct activation by a manager, or editing the active definition in place.
+- Consequences / follow-up: add module UI and version/evolution later; T-005 equipment records will consume the first bounded definition; verify PostgreSQL constraints/transactions and RLS before rollout.

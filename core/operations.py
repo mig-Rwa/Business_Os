@@ -6,6 +6,7 @@ from django.db import IntegrityError
 
 from core.access import Permission, Principal, Role, TenantContext
 from core.models import Customer
+from core.modules import activate_module
 
 
 @dataclass(frozen=True)
@@ -81,6 +82,13 @@ OPERATIONS: dict[str, OperationSpec] = {
         approver_role=Role.MANAGER,
         handler=update_customer,
         target_type='customer',
+    ),
+    'module.activate': OperationSpec(
+        name='module.activate',
+        permission=Permission.MODULE_ACTIVATE,
+        approver_role=Role.OWNER,
+        handler=activate_module,
+        target_type='module',
     ),
 }
 
