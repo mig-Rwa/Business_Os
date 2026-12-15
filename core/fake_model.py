@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 
 
@@ -7,6 +8,10 @@ class ChatIntent:
     name: str | None = None
     old_name: str | None = None
     new_name: str | None = None
+    serial: str | None = None
+    status: str | None = None
+    next_service: str | None = None
+    customer: str | None = None
 
 
 class FakeModelAdapter:
@@ -24,8 +29,38 @@ class FakeModelAdapter:
 
         if lowered in {'list customers', 'show customers', 'customer list'}:
             return ChatIntent(action='list_customers')
+        if lowered in {'list equipment', 'show equipment', 'equipment list'}:
+            return ChatIntent(action='list_equipment')
+        if lowered in {'equipment counts', 'counts by status', 'equipment count'}:
+            return ChatIntent(action='equipment_counts')
         if lowered in {'help', 'what can you do'}:
             return ChatIntent(action='help')
+
+        equipment_patterns = (
+            'create equipment ',
+            'add equipment ',
+            'new equipment ',
+        )
+        for prefix in equipment_patterns:
+            if lowered.startswith(prefix):
+                remainder = value[len(prefix):].strip(' .')
+                match = re.fullmatch(
+                    r'(?P<name>.+?)\s+serial\s+(?P<serial>\S+)'
+                    r'(?:\s+status\s+(?P<status>\S+))?'
+                    r'(?:\s+next\s+service\s+(?P<next_service>\d{4}-\d{2}-\d{2}))?'
+                    r'(?:\s+customer\s+(?P<customer>.+))?',
+                    remainder,
+                    re.IGNORECASE,
+                )
+                if match:
+                    return ChatIntent(
+                        action='create_equipment',
+                        name=match.group('name').strip(' .'),
+                        serial=match.group('serial').strip(' .'),
+                        status=match.group('status'),
+                        next_service=match.group('next_service'),
+                        customer=match.group('customer').strip(' .') if match.group('customer') else None,
+                    )
 
         create_patterns = (
             'create customer ',

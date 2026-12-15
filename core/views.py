@@ -8,6 +8,11 @@ from django.urls import reverse
 
 from core.access import AccessDenied, Permission, Principal
 from core.customers import get_customer, list_customers
+from core.equipment import (
+    equipment_counts,
+    list_equipment,
+    validate_equipment_payload,
+)
 from core.fake_model import FakeModelAdapter
 from core.models import Customer, Membership, Proposal
 from core.proposals import (
@@ -250,8 +255,9 @@ def chat(request):
 
         if intent is None or intent.action == 'help':
             response = (
-                'I can help list customers, prepare a customer-creation proposal, '
-                'or prepare a rename proposal. Use the customer dashboard for direct management.'
+                'I can help list customers or equipment, prepare a customer-creation '
+                'or equipment-creation proposal, or prepare a rename proposal. '
+                'Use the dashboards for direct management.'
             )
         elif intent.action == 'list_customers':
             try:
@@ -261,6 +267,30 @@ def chat(request):
             else:
                 names = ', '.join(item['name'] for item in result['items'][:10])
                 response = f"You have {result['total']} customers. First ten: {names or 'none'}."
+        elif intent.action == 'list_equipment':
+            try:
+                result = list_equipment(principal, context, limit=10)
+            except AccessDenied:
+                response = 'Access denied'
+            else:
+                names = '; '.join(
+                    f"{item['name']} ({item['serial']}, {item['status']})"
+                    for item in result['items'][:10]
+                )
+                response = f"You have {result['total']} equipment items. First ten: {names or 'none'}."
+        elif intent.action == 'equipment_counts':
+            try:
+                counts = equipment_counts(principal, context)
+            except AccessDenied:
+                response = 'Access denied'
+            else:
+                by_status = counts['by_status']
+                response = (
+                    f"Equipment totals: {counts['total']} total; "
+                    f"available {by_status['available']}; "
+                    f"in use {by_status['in_use']}; "
+                    f"maintenance {by_status['maintenance']}."
+                )
         elif intent.action == 'create_customer':
             try:
                 proposal = create_proposal(
@@ -277,6 +307,36 @@ def chat(request):
                 url = reverse('proposal_detail', args=[str(proposal.id)])
                 response = (
                     f'I prepared a proposal to create customer "{intent.name}". '
+                    f'Review and approve it here: {url}'
+                )
+        elif intent.action == 'create_equipment':
+            payload = {
+                'name': intent.name,
+                'serial': intent.serial,
+            }
+            if intent.status:
+                payload['status'] = intent.status
+            if intent.next_service:
+                payload['next_service'] = intent.next_service
+            if intent.customer:
+                payload['customer'] = intent.customer
+            try:
+                validate_equipment_payload(principal, context, payload)
+                proposal = create_proposal(
+                    principal,
+                    context,
+                    operation='equipment.create',
+                    payload=payload,
+                )
+            except ValueError as exc:
+                response = f'I could not prepare that proposal: {exc}'
+            except AccessDenied:
+                response = 'Access denied'
+            else:
+                url = reverse('proposal_detail', args=[str(proposal.id)])
+                response = (
+                    f'I prepared a proposal to create equipment '
+                    f'"{intent.name}" with serial "{intent.serial}". '
                     f'Review and approve it here: {url}'
                 )
         elif intent.action == 'rename_customer':

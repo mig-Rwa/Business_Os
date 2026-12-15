@@ -169,6 +169,64 @@ class ModuleDefinition(models.Model):
         ]
 
 
+class Equipment(models.Model):
+    class Status(models.TextChoices):
+        AVAILABLE = 'available', 'Available'
+        IN_USE = 'in_use', 'In use'
+        MAINTENANCE = 'maintenance', 'Maintenance'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey(
+        Tenant,
+        on_delete=models.PROTECT,
+        related_name='equipment',
+    )
+    module_definition = models.ForeignKey(
+        ModuleDefinition,
+        on_delete=models.PROTECT,
+        related_name='equipment_records',
+    )
+    name = models.CharField(max_length=160)
+    serial = models.CharField(max_length=64)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.AVAILABLE,
+    )
+    next_service_date = models.DateField(null=True, blank=True)
+    customer = models.ForeignKey(
+        'Customer',
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='equipment',
+    )
+    created_by = models.ForeignKey(
+        Membership,
+        on_delete=models.PROTECT,
+        related_name='equipment_created',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ('name', 'serial', 'id')
+        constraints = [
+            models.UniqueConstraint(
+                fields=('tenant', 'serial'),
+                name='uniq_equipment_tenant_serial',
+            ),
+            models.CheckConstraint(
+                condition=Q(status__in=('available', 'in_use', 'maintenance')),
+                name='equipment_status_valid',
+            ),
+        ]
+        indexes = [
+            models.Index(fields=('tenant', 'status'), name='equipment_tenant_status_idx'),
+            models.Index(fields=('tenant', 'customer'), name='equipment_tenant_customer_idx'),
+        ]
+
+
 class Proposal(models.Model):
     class Status(models.TextChoices):
         PENDING = 'pending', 'Pending'

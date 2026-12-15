@@ -38,11 +38,12 @@ Responsibility: track actionable work, owners, dependencies, and completion. Ref
   - Acceptance reference: A05, A06, A09, A15; drafts expose no tools; exact definition hash; activation atomic; only a bounded additive optional change initially.
   - Decision references: D-002, D-004, D-012
 
-- [ ] T-005 — Equipment dynamic records, typed customer relationship, unique serials, and scoped counts.
+- [x] T-005 — Equipment dynamic records, typed customer relationship, unique serials, and scoped counts.
   - Owner: Engineering team (TBD)
-  - Depends on: T-004
+  - Status: Backend slice implemented: equipment records bound to the active `equipment` module definition, typed string/enum/date/reference validation, tenant-scoped customer references, unique per-tenant serials, owner-approved creation, scoped list/count queries, and chat preparation with pre-proposal validation. No update/delete, equipment UI, or true concurrent PostgreSQL test yet.
+  - Depends on: T-001; T-002; T-004
   - Acceptance reference: A07, A08, A13; concurrent duplicate serial, wrong-type/cross-tenant/dangling reference, invalid date, rollback, and fixture-count tests.
-  - Decision references: D-002, D-003
+  - Decision references: D-002, D-003, D-013
 
 - [ ] T-006 — Web dashboard and web chat using the same registry, with fake-model failure and malformed-output behavior.
   - Owner: Engineering team (TBD)

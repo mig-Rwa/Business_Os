@@ -89,3 +89,11 @@ Responsibility: preserve durable choices and why they were made. Put requirement
 - Rationale: keeps the engine declarative and approval-gated while avoiding dynamic code execution and ad-hoc database changes.
 - Alternatives considered: unrestricted JSON definitions, executable module code, direct activation by a manager, or editing the active definition in place.
 - Consequences / follow-up: add module UI and version/evolution later; T-005 equipment records will consume the first bounded definition; verify PostgreSQL constraints/transactions and RLS before rollout.
+
+## D-013 — Module-bound equipment records with tenant-scoped typed validation
+- Date/status: 2026-12-14; T-005 backend slice implemented with 10 tests.
+- Context and forces: equipment needs typed dynamic records, a customer relationship, unique serials, and scoped counts without inventing a second parallel business model.
+- Decision: equipment records bind to the active `equipment` ModuleDefinition and are created only through an owner-approved `equipment.create` proposal. The execution handler validates string lengths/uniqueness, enum options, ISO dates, and tenant-scoped `native.customer` references; serial uniqueness is enforced per tenant and by database constraint. Scoped list/count queries use the resolved tenant; chat validates before preparing a proposal so invalid/duplicate input fails closed without a proposal or partial record.
+- Rationale: keeps equipment coupled to the approved module contract while avoiding arbitrary JSON persistence and cross-tenant leaks; the approval path remains the only mutation gate.
+- Alternatives considered: a standalone equipment model with no module binding, direct chat creation, unvalidated JSON storage, or application-only tenant checks.
+- Consequences / follow-up: add update/delete, equipment UI, and true PostgreSQL concurrency/constraint tests; T-006 fake-model failure/malformed behavior and parity hardening remain.
