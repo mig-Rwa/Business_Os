@@ -316,6 +316,37 @@ def equipment_update_propose(request, equipment_id):
 
 
 @login_required
+def equipment_delete_propose(request, equipment_id):
+    context = _context(request)
+    principal = _principal(request)
+    try:
+        require_permission(principal, context, Permission.EQUIPMENT_WRITE)
+    except AccessDenied:
+        raise PermissionDenied('Access denied') from None
+
+    if request.method == 'POST':
+        try:
+            get_object_or_404(Equipment, pk=equipment_id, tenant_id=context.tenant_id)
+            proposal = create_proposal(
+                principal,
+                context,
+                operation='equipment.delete',
+                payload={'equipment_id': str(equipment_id)},
+                target_id=str(equipment_id),
+            )
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        except AccessDenied:
+            messages.error(request, 'Access denied')
+        else:
+            messages.success(request, 'Deletion proposal prepared. Review it before execution.')
+            return redirect('proposal_detail', proposal_id=proposal.id)
+
+    equipment = get_object_or_404(Equipment, pk=equipment_id, tenant_id=context.tenant_id)
+    return render(request, 'core/equipment_delete.html', {'equipment': equipment})
+
+
+@login_required
 def proposal_detail(request, proposal_id):
     context = _context(request)
     principal = _principal(request)

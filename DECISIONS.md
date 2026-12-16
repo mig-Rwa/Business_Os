@@ -121,3 +121,11 @@ Responsibility: preserve durable choices and why they were made. Put requirement
 - Rationale: keeps edits behind the existing proposal/approval/execution path and prevents the form precheck from weakening the execution-time guarantee.
 - Alternatives considered: direct form updates, owner-only updates, or a separate unserialized update path.
 - Consequences / follow-up: add equipment delete, shared module registry parity, production adapter, and PostgreSQL constraint/concurrency verification.
+
+## D-017 — Owner-approved equipment deletion
+- Date/status: 2026-12-14; T-006 delete slice implemented with 3 tests.
+- Context and forces: destructive equipment actions need a clear confirmation, tenant scoping, and a stronger approval path than ordinary edits.
+- Decision: `equipment.delete` is an owner-approved operation. The list page links to a confirmation screen; POST creates a proposal bound to the equipment, and execution deletes only after owner approval. Foreign-tenant IDs return 404; staff cannot open the deletion flow.
+- Rationale: makes deletion explicit and auditable while keeping the existing proposal/approval/execution and idempotency guarantees.
+- Alternatives considered: direct deletion from the list, manager-approved deletion, or a hard delete without a proposal.
+- Consequences / follow-up: add shared module registry parity, production adapter, and PostgreSQL constraint/concurrency verification; consider soft-delete/audit retention policy if deletion must be reversible.

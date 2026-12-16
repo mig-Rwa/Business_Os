@@ -43,7 +43,8 @@
           <td>{{ item.status }}</td>
           <td>{{ item.next_service_date|default:"—" }}</td>
           <td>{{ item.customer|default:"—" }}</td>
-          <td><a href="{% url 'equipment_update_propose' equipment_id=item.equipment_id %}">Prepare update</a></td>
+          <td><a href="{% url 'equipment_update_propose' equipment_id=item.equipment_id %}">Prepare update</a><br>
+          <a href="{% url 'equipment_delete_propose' equipment_id=item.equipment_id %}">Request deletion</a></td>
         </tr>
       {% empty %}
         <tr><td colspan="6">No equipment found.</td></tr>

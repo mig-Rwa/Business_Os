@@ -47,10 +47,10 @@ Responsibility: track actionable work, owners, dependencies, and completion. Ref
 
 - [x] T-006 — Web dashboard and web chat using the same registry, with fake-model failure and malformed-output behavior.
   - Owner: Engineering team (TBD)
-  - Status: Web slice implemented: customer and equipment dashboards with list/filter/scoped counts, equipment create/update forms and owner-approved proposals, proposal flows, chat using the same services/proposals, and fake-model `normal`/`fail`/`malformed` modes. Model failures and non-intent output fail closed with a manual-dashboard fallback; an adapter returning `None` is treated as unsupported input, not a model error. No shared registry for every future module, production adapter, equipment delete, or PostgreSQL verification yet.
+  - Status: Web slice implemented: customer and equipment dashboards with list/filter/scoped counts, equipment create/update/delete forms with owner/manager approval, proposal flows, chat using the same services/proposals, and fake-model `normal`/`fail`/`malformed` modes. Model failures and non-intent output fail closed with a manual-dashboard fallback; an adapter returning `None` is treated as unsupported input, not a model error. No shared registry for every future module or production adapter yet; PostgreSQL verification remains.
   - Depends on: T-003-T-005
   - Acceptance reference: A02, A11, A15; model unavailable/malformed, prompt injection, and manual fallback tests.
-  - Decision references: D-001, D-005, D-014, D-015, D-016
+  - Decision references: D-001, D-005, D-014, D-015, D-016, D-017
 
 - [ ] T-007 — Telegram identity linking and webhook integration after backend and Rwanda data-flow gates.
   - Owner: Engineering team (TBD)

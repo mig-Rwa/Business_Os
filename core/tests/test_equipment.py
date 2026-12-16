@@ -677,3 +677,74 @@ class EquipmentTests(TestCase):
 
         self.assertEqual(create_response.status_code, 403)
         self.assertEqual(update_response.status_code, 403)
+
+    def test_equipment_delete_form_prepares_and_executes_owner_approved_proposal(self):
+        context = self.context(self.owner)
+        self.activate_equipment_module(self.owner, context)
+        self.create_equipment(
+            self.owner,
+            context,
+            {'name': 'Forklift', 'serial': 'FLT-001'},
+            'form-delete-1',
+        )
+        equipment = Equipment.objects.get(serial='FLT-001')
+        self.assertTrue(self.client.login(username='owner', password=self.password))
+
+        response = self.client.post(
+            reverse('equipment_delete_propose', kwargs={'equipment_id': str(equipment.id)})
+        )
+
+        self.assertEqual(response.status_code, 302)
+        proposal = Proposal.objects.get(
+            operation='equipment.delete',
+            status=Proposal.Status.PENDING,
+        )
+        approve_proposal(self.owner_principal, context, str(proposal.id))
+        execute_proposal(
+            self.owner_principal,
+            context,
+            str(proposal.id),
+            idempotency_key='form-delete-exec-1',
+            request_id=uuid.uuid4(),
+        )
+
+        self.assertFalse(Equipment.objects.filter(id=equipment.id).exists())
+
+    def test_equipment_delete_form_is_tenant_scoped(self):
+        context = self.context(self.owner)
+        other_context = self.context(self.other_owner, self.other_tenant)
+        self.activate_equipment_module(self.owner, context)
+        self.activate_equipment_module(self.other_owner, other_context)
+        self.create_equipment(
+            self.other_owner,
+            other_context,
+            {'name': 'Foreign Forklift', 'serial': 'FLT-999'},
+            'form-delete-foreign',
+        )
+        foreign = Equipment.objects.get(serial='FLT-999')
+        self.assertTrue(self.client.login(username='owner', password=self.password))
+
+        response = self.client.post(
+            reverse('equipment_delete_propose', kwargs={'equipment_id': str(foreign.id)})
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue(Equipment.objects.filter(id=foreign.id).exists())
+
+    def test_staff_cannot_request_equipment_deletion(self):
+        context = self.context(self.owner)
+        self.activate_equipment_module(self.owner, context)
+        self.create_equipment(
+            self.owner,
+            context,
+            {'name': 'Forklift', 'serial': 'FLT-001'},
+            'form-delete-staff',
+        )
+        equipment = Equipment.objects.get(serial='FLT-001')
+        self.assertTrue(self.client.login(username='staff', password=self.password))
+
+        response = self.client.get(
+            reverse('equipment_delete_propose', kwargs={'equipment_id': str(equipment.id)})
+        )
+
+        self.assertEqual(response.status_code, 403)

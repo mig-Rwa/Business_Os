@@ -13,6 +13,7 @@ urlpatterns = [
     path('equipment/', views.equipment_list, name='equipment_list'),
     path('equipment/new/', views.equipment_propose, name='equipment_propose'),
     path('equipment/<uuid:equipment_id>/edit/', views.equipment_update_propose, name='equipment_update_propose'),
+    path('equipment/<uuid:equipment_id>/delete/', views.equipment_delete_propose, name='equipment_delete_propose'),
     path('proposals/<uuid:proposal_id>/', views.proposal_detail, name='proposal_detail'),
     path('proposals/<uuid:proposal_id>/approve/', views.proposal_approve, name='proposal_approve'),
     path('proposals/<uuid:proposal_id>/execute/', views.proposal_execute, name='proposal_execute'),

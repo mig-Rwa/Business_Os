@@ -347,6 +347,30 @@ def validate_equipment_update_payload(
     return True
 
 
+def delete_equipment(
+    payload: dict,
+    principal: Principal,
+    context: TenantContext,
+) -> dict:
+    require_permission(principal, context, Permission.EQUIPMENT_WRITE)
+    try:
+        equipment_id = str(uuid.UUID(str(payload.get('equipment_id'))))
+    except (TypeError, ValueError):
+        raise ValueError('equipment_id must be a UUID') from None
+
+    try:
+        equipment = Equipment.objects.get(
+            id=equipment_id,
+            tenant_id=context.tenant_id,
+        )
+    except Equipment.DoesNotExist:
+        raise ValueError('Equipment not found') from None
+
+    equipment_id_str = str(equipment.id)
+    equipment.delete()
+    return {'equipment_id': equipment_id_str, 'status': 'deleted'}
+
+
 def _iso_date(value: object) -> str | None:
     return value.isoformat() if value else None
 
