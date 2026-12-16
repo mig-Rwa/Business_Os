@@ -1,0 +1,60 @@
+{% extends 'core/base.html' %}
+{% block content %}
+<div class="card">
+  <h1>Equipment</h1>
+  <p class="muted">
+    {{ counts.total }} total;
+    available {{ counts.by_status.available }};
+    in use {{ counts.by_status.in_use }};
+    maintenance {{ counts.by_status.maintenance }}.
+  </p>
+
+  <form method="get" action="{% url 'equipment_list' %}">
+    <select name="status">
+      <option value="">All statuses</option>
+      <option value="available" {% if status == 'available' %}selected{% endif %}>Available</option>
+      <option value="in_use" {% if status == 'in_use' %}selected{% endif %}>In use</option>
+      <option value="maintenance" {% if status == 'maintenance' %}selected{% endif %}>Maintenance</option>
+    </select>
+    <input type="submit" value="Filter">
+  </form>
+
+  <p style="margin-top: 16px">
+    <a href="{% url 'chat' %}">Use chat to prepare an equipment proposal</a>
+  </p>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Serial</th>
+        <th>Status</th>
+        <th>Next service</th>
+        <th>Customer</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in result.items %}
+        <tr>
+          <td>{{ item.name }}</td>
+          <td>{{ item.serial }}</td>
+          <td>{{ item.status }}</td>
+          <td>{{ item.next_service_date|default:"—" }}</td>
+          <td>{{ item.customer|default:"—" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5">No equipment found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <p>
+    {% if result.offset > 0 %}
+      <a href="?status={{ status|urlencode }}&offset={{ result.offset|add:-50 }}">Previous</a>
+    {% endif %}
+    {% if result.offset|add:result.limit < result.total %}
+      | <a href="?status={{ status|urlencode }}&offset={{ result.offset|add:result.limit }}">Next</a>
+    {% endif %}
+  </p>
+</div>
+{% endblock %}

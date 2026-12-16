@@ -31,6 +31,7 @@
 <nav>
   <a href="{% url 'dashboard' %}"><strong>Business OS</strong></a>
   <a href="{% url 'customer_list' %}">Customers</a>
+  <a href="{% url 'equipment_list' %}">Equipment</a>
   <a href="{% url 'chat' %}">Chat</a>
   {% if user.is_authenticated %}
     <span style="margin-left:auto">{{ user.username }}</span>

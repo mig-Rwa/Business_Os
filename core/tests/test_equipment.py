@@ -367,3 +367,94 @@ class EquipmentTests(TestCase):
                 payload={'name': 'Staff Equipment', 'serial': 'STAFF-001'},
                 target_type='equipment',
             )
+
+    def test_equipment_dashboard_shows_scoped_records_and_counts(self):
+        context = self.context(self.owner)
+        self.activate_equipment_module(self.owner, context)
+        self.create_equipment(
+            self.owner,
+            context,
+            {'name': 'Forklift', 'serial': 'FLT-001', 'status': 'available'},
+            'dash-1',
+        )
+        self.create_equipment(
+            self.owner,
+            context,
+            {'name': 'Truck', 'serial': 'TRK-001', 'status': 'in_use'},
+            'dash-2',
+        )
+        self.assertTrue(self.client.login(username='owner', password=self.password))
+
+        response = self.client.get(reverse('equipment_list'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '2 total')
+        self.assertContains(response, 'Forklift')
+        self.assertContains(response, 'FLT-001')
+        self.assertContains(response, 'Truck')
+        self.assertContains(response, 'TRK-001')
+
+    def test_equipment_dashboard_filters_by_status(self):
+        context = self.context(self.owner)
+        self.activate_equipment_module(self.owner, context)
+        self.create_equipment(
+            self.owner,
+            context,
+            {'name': 'Forklift', 'serial': 'FLT-001', 'status': 'available'},
+            'dash-filter-1',
+        )
+        self.create_equipment(
+            self.owner,
+            context,
+            {'name': 'Truck', 'serial': 'TRK-001', 'status': 'in_use'},
+            'dash-filter-2',
+        )
+        self.assertTrue(self.client.login(username='owner', password=self.password))
+
+        response = self.client.get(
+            reverse('equipment_list'),
+            {'status': 'in_use'},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Truck')
+        self.assertNotContains(response, 'Forklift')
+
+    def test_equipment_dashboard_is_tenant_scoped(self):
+        context = self.context(self.owner)
+        other_context = self.context(self.other_owner, self.other_tenant)
+        self.activate_equipment_module(self.owner, context)
+        self.activate_equipment_module(self.other_owner, other_context)
+        self.create_equipment(
+            self.owner,
+            context,
+            {'name': 'Local Forklift', 'serial': 'FLT-001'},
+            'dash-local',
+        )
+        self.create_equipment(
+            self.other_owner,
+            other_context,
+            {'name': 'Foreign Pump', 'serial': 'PMP-001'},
+            'dash-foreign',
+        )
+        self.assertTrue(self.client.login(username='owner', password=self.password))
+
+        response = self.client.get(reverse('equipment_list'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Local Forklift')
+        self.assertNotContains(response, 'Foreign Pump')
+        self.assertNotContains(response, 'PMP-001')
+
+    def test_equipment_dashboard_requires_login(self):
+        response = self.client.get(reverse('equipment_list'))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('/accounts/login/', response.url)
+
+    def test_staff_cannot_access_equipment_dashboard(self):
+        self.assertTrue(self.client.login(username='staff', password=self.password))
+
+        response = self.client.get(reverse('equipment_list'))
+
+        self.assertEqual(response.status_code, 403)

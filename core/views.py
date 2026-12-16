@@ -151,6 +151,34 @@ def customer_update_propose(request, customer_id):
 
 
 @login_required
+def equipment_list(request):
+    context = _context(request)
+    principal = _principal(request)
+    status = request.GET.get('status') or None
+    try:
+        result = list_equipment(
+            principal,
+            context,
+            status=status,
+            limit=_int_param(request, 'limit', 50),
+            offset=_int_param(request, 'offset', 0),
+        )
+        counts = equipment_counts(principal, context)
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        result = list_equipment(principal, context, limit=50, offset=0)
+        counts = equipment_counts(principal, context)
+    except AccessDenied:
+        raise PermissionDenied('Access denied') from None
+
+    return render(
+        request,
+        'core/equipment.html',
+        {'result': result, 'counts': counts, 'status': status or ''},
+    )
+
+
+@login_required
 def proposal_detail(request, proposal_id):
     context = _context(request)
     principal = _principal(request)

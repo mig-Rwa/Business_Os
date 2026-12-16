@@ -105,3 +105,11 @@ Responsibility: preserve durable choices and why they were made. Put requirement
 - Rationale: makes the fail-closed path testable without a provider and prevents malformed or unexpected output from being interpreted as a valid tool call.
 - Alternatives considered: crashing on adapter errors, treating `None` as malformed, or silently retrying with unknown semantics.
 - Consequences / follow-up: replace the fake adapter with a production adapter behind the same narrow intent boundary; add equipment dashboard/registry parity and prompt-injection tests; verify provider failure handling and logging without exposing prompts or payloads.
+
+## D-015 — Equipment dashboard with scoped list/filter/counts
+- Date/status: 2026-12-14; T-006 dashboard slice implemented with 5 tests.
+- Context and forces: chat can prepare equipment proposals and compute counts, but operators need a direct read-only screen that uses the same scoped service layer.
+- Decision: `GET /equipment/` renders tenant-scoped equipment records and status counts, with a status filter and pagination. It uses `list_equipment` and `equipment_counts`, so authorization and tenant scoping are unchanged; staff and unauthenticated users are denied, and invalid filters fall back to the unfiltered list with a message.
+- Rationale: gives a usable manual path for verification while keeping the proposal/approval gate for mutations.
+- Alternatives considered: a separate query implementation, a generic JSON table, or exposing counts only through chat.
+- Consequences / follow-up: add equipment create/update forms and shared module registry parity; verify production adapter, PostgreSQL constraints/concurrency, and deployment.
