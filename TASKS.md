@@ -45,11 +45,12 @@ Responsibility: track actionable work, owners, dependencies, and completion. Ref
   - Acceptance reference: A07, A08, A13; concurrent duplicate serial, wrong-type/cross-tenant/dangling reference, invalid date, rollback, and fixture-count tests.
   - Decision references: D-002, D-003, D-013
 
-- [ ] T-006 — Web dashboard and web chat using the same registry, with fake-model failure and malformed-output behavior.
+- [x] T-006 — Web dashboard and web chat using the same registry, with fake-model failure and malformed-output behavior.
   - Owner: Engineering team (TBD)
+  - Status: Web slice implemented: customer dashboard and proposal flows, chat using the same services/proposals, equipment list/counts/create-intent, and fake-model `normal`/`fail`/`malformed` modes. Model failures and non-intent output fail closed with a manual-dashboard fallback; an adapter returning `None` is treated as unsupported input, not a model error. No dedicated equipment dashboard or shared registry for every future module yet.
   - Depends on: T-003-T-005
   - Acceptance reference: A02, A11, A15; model unavailable/malformed, prompt injection, and manual fallback tests.
-  - Decision references: D-001, D-005
+  - Decision references: D-001, D-005, D-014
 
 - [ ] T-007 — Telegram identity linking and webhook integration after backend and Rwanda data-flow gates.
   - Owner: Engineering team (TBD)

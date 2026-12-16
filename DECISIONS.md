@@ -97,3 +97,11 @@ Responsibility: preserve durable choices and why they were made. Put requirement
 - Rationale: keeps equipment coupled to the approved module contract while avoiding arbitrary JSON persistence and cross-tenant leaks; the approval path remains the only mutation gate.
 - Alternatives considered: a standalone equipment model with no module binding, direct chat creation, unvalidated JSON storage, or application-only tenant checks.
 - Consequences / follow-up: add update/delete, equipment UI, and true PostgreSQL concurrency/constraint tests; T-006 fake-model failure/malformed behavior and parity hardening remain.
+
+## D-014 — Fake-model failure/malformed modes and fail-closed chat
+- Date/status: 2026-12-14; T-006 web slice implemented with 7 tests.
+- Context and forces: the first chat adapter is fake, but the product must behave safely when a real model is unavailable or returns malformed output; manual management must remain available.
+- Decision: `FakeModelAdapter` supports `normal`, `fail`, and `malformed` modes. The chat view catches adapter errors and non-`ChatIntent` output, returns a safe fallback, and creates no proposal or record. An adapter returning `None` is treated as unsupported input and falls back to help text; this is distinct from a model failure.
+- Rationale: makes the fail-closed path testable without a provider and prevents malformed or unexpected output from being interpreted as a valid tool call.
+- Alternatives considered: crashing on adapter errors, treating `None` as malformed, or silently retrying with unknown semantics.
+- Consequences / follow-up: replace the fake adapter with a production adapter behind the same narrow intent boundary; add equipment dashboard/registry parity and prompt-injection tests; verify provider failure handling and logging without exposing prompts or payloads.

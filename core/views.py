@@ -1,5 +1,6 @@
 import uuid
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -13,7 +14,7 @@ from core.equipment import (
     list_equipment,
     validate_equipment_payload,
 )
-from core.fake_model import FakeModelAdapter
+from core.fake_model import ChatIntent, FakeModelAdapter, ModelAdapterError
 from core.models import Customer, Membership, Proposal
 from core.proposals import (
     ProposalError,
@@ -248,12 +249,28 @@ def chat(request):
     principal = _principal(request)
     response = 'How can I help?'
     message = ''
+    intent = None
+    model_error = False
 
     if request.method == 'POST':
         message = request.POST.get('message', '')
-        intent = FakeModelAdapter().parse(message)
+        try:
+            intent = FakeModelAdapter(
+                mode=getattr(settings, 'FAKE_MODEL_MODE', 'normal'),
+            ).parse(message)
+            if intent is not None and not isinstance(intent, ChatIntent):
+                raise ModelAdapterError('Malformed model output')
+        except ModelAdapterError:
+            model_error = True
+        except Exception:
+            model_error = True
 
-        if intent is None or intent.action == 'help':
+        if model_error:
+            response = (
+                'The model is unavailable or returned malformed output. '
+                'The manual dashboards still work.'
+            )
+        elif intent is None or intent.action == 'help':
             response = (
                 'I can help list customers or equipment, prepare a customer-creation '
                 'or equipment-creation proposal, or prepare a rename proposal. '

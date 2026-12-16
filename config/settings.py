@@ -7,6 +7,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 APP_ENV = os.environ.get('APP_ENV', '').strip().lower()
 if not APP_ENV:
     raise ImproperlyConfigured('APP_ENV must be explicitly set')
+FAKE_MODEL_MODE = os.environ.get('FAKE_MODEL_MODE', 'normal').strip().lower()
+if FAKE_MODEL_MODE not in {'normal', 'fail', 'malformed'}:
+    FAKE_MODEL_MODE = 'normal'
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY')
 if not SECRET_KEY:
     raise ImproperlyConfigured('DJANGO_SECRET_KEY must be provided through the environment')

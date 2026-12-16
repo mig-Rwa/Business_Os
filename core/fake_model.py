@@ -2,6 +2,18 @@ import re
 from dataclasses import dataclass
 
 
+class ModelAdapterError(Exception):
+    pass
+
+
+class ModelUnavailableError(ModelAdapterError):
+    pass
+
+
+class MalformedModelOutputError(ModelAdapterError):
+    pass
+
+
 @dataclass(frozen=True)
 class ChatIntent:
     action: str
@@ -19,9 +31,19 @@ class FakeModelAdapter:
 
     This is test transport, not a claim about a provider. It returns a narrow
     structured intent; the backend still validates and authorizes everything.
+    ``fail`` and ``malformed`` modes simulate adapter outages and bad output.
     """
 
+    def __init__(self, mode: str = 'normal') -> None:
+        if mode not in {'normal', 'fail', 'malformed'}:
+            raise ValueError('Unknown fake model mode')
+        self.mode = mode
+
     def parse(self, text: str) -> ChatIntent | None:
+        if self.mode == 'fail':
+            raise ModelUnavailableError('Model unavailable')
+        if self.mode == 'malformed':
+            raise MalformedModelOutputError('Malformed model output')
         if not isinstance(text, str):
             return None
         value = text.strip()
