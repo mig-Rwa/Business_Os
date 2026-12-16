@@ -10,6 +10,21 @@ if not APP_ENV:
 FAKE_MODEL_MODE = os.environ.get('FAKE_MODEL_MODE', 'normal').strip().lower()
 if FAKE_MODEL_MODE not in {'normal', 'fail', 'malformed'}:
     FAKE_MODEL_MODE = 'normal'
+MODEL_ADAPTER = os.environ.get('MODEL_ADAPTER', 'fake').strip().lower()
+if MODEL_ADAPTER not in {'fake', 'http'}:
+    raise ImproperlyConfigured('MODEL_ADAPTER must be fake or http')
+MODEL_ADAPTER_URL = os.environ.get('MODEL_ADAPTER_URL', '').strip()
+try:
+    MODEL_ADAPTER_TIMEOUT = float(os.environ.get('MODEL_ADAPTER_TIMEOUT', '5'))
+except ValueError:
+    raise ImproperlyConfigured('MODEL_ADAPTER_TIMEOUT must be a number') from None
+if MODEL_ADAPTER_TIMEOUT <= 0:
+    raise ImproperlyConfigured('MODEL_ADAPTER_TIMEOUT must be positive')
+if MODEL_ADAPTER == 'http':
+    if not MODEL_ADAPTER_URL:
+        raise ImproperlyConfigured('MODEL_ADAPTER_URL is required when MODEL_ADAPTER=http')
+    if APP_ENV == 'production' and not MODEL_ADAPTER_URL.startswith('https://'):
+        raise ImproperlyConfigured('Production MODEL_ADAPTER_URL must use HTTPS')
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY')
 if not SECRET_KEY:
     raise ImproperlyConfigured('DJANGO_SECRET_KEY must be provided through the environment')

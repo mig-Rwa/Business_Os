@@ -1,6 +1,5 @@
 import uuid
 
-from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -15,7 +14,8 @@ from core.equipment import (
     validate_equipment_payload,
     validate_equipment_update_payload,
 )
-from core.fake_model import ChatIntent, FakeModelAdapter, ModelAdapterError
+from core.fake_model import ChatIntent, ModelAdapterError
+from core.model_adapters import get_model_adapter
 from core.registry import list_available_operations
 from core.models import Customer, Equipment, Membership, Proposal
 from core.proposals import (
@@ -452,9 +452,7 @@ def chat(request):
     if request.method == 'POST':
         message = request.POST.get('message', '')
         try:
-            intent = FakeModelAdapter(
-                mode=getattr(settings, 'FAKE_MODEL_MODE', 'normal'),
-            ).parse(message)
+            intent = get_model_adapter().parse(message)
             if intent is not None and not isinstance(intent, ChatIntent):
                 raise ModelAdapterError('Malformed model output')
         except ModelAdapterError:

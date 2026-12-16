@@ -82,7 +82,7 @@ class FakeModelFailureTests(TestCase):
                 return object()
 
         self.login()
-        with patch('core.views.FakeModelAdapter', return_value=BadAdapter()):
+        with patch('core.views.get_model_adapter', return_value=BadAdapter()):
             response = self.client.post(
                 reverse('chat'),
                 {'message': 'create customer Should Not Exist'},

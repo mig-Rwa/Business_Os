@@ -137,3 +137,11 @@ Responsibility: preserve durable choices and why they were made. Put requirement
 - Rationale: keeps one authorization/proposal registry while preventing inactive modules from being offered; activation remains owner-approved and hashed.
 - Alternatives considered: a global operation list with no module binding, duplicate module-specific registries, or letting the model choose actions from all definitions.
 - Consequences / follow-up: production adapter, module UI/version evolution, and PostgreSQL verification. Every future module must register operations under its key and activate its module before use.
+
+## D-019 — Production model adapter boundary and fail-closed configuration
+- Date/status: 2026-12-16; T-006 adapter boundary slice implemented with 9 new tests; existing fake-model failure tests still pass.
+- Context and forces: the fake adapter proves chat behavior, but it does not prove provider wiring, configuration failures, or provider output validation. A real adapter must remain behind the narrow intent boundary and must not grant model authority.
+- Decision: `MODEL_ADAPTER` defaults to `fake`; `http` requires `MODEL_ADAPTER_URL` and a positive `MODEL_ADAPTER_TIMEOUT`, and production requires an HTTPS URL. Chat resolves the adapter through `get_model_adapter()`. The HTTP adapter posts `{"message": text}` and requires a JSON object with a known `action` and optional typed fields; malformed JSON, unknown actions, bad field types, and transport errors raise adapter errors. Chat turns adapter errors into a manual-dashboard fallback with no proposal or record. Unknown adapter names fail closed.
+- Rationale: keeps provider choice behind a narrow contract, makes misconfiguration fail closed, and prevents provider output from bypassing validation or approval.
+- Alternatives considered: hard-coding the fake adapter, direct provider calls in the view, or broad exception handling that retries or guesses intent.
+- Consequences / follow-up: choose and validate a provider schema, authentication, timeout/retry policy, telemetry, and data-processing terms; add prompt-injection and evaluation tests. Do not enable `http` before Rwanda legal/DPO and provider data-flow review; this is not a provider recommendation or legal opinion.
