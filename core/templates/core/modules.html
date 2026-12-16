@@ -19,6 +19,9 @@
           <td>{{ module.status }}</td>
           <td>
             <a href="{% url 'module_preview' definition_id=module.id %}">Preview</a>
+            {% if can_edit and module.status == 'draft' %}
+              | <a href="{% url 'module_edit' definition_id=module.id %}">Edit</a>
+            {% endif %}
             {% if can_activate and module.status == 'draft' %}
               | <a href="{% url 'module_activate' definition_id=module.id %}">Activate</a>
             {% endif %}

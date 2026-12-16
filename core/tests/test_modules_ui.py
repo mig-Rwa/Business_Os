@@ -1,10 +1,14 @@
 import json
+import uuid
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
+from core.access import Principal
 from core.models import Membership, ModuleDefinition, Proposal, Tenant
+from core.proposals import approve_proposal, create_proposal, execute_proposal
+from core.services import resolve_user_tenant_context
 
 
 MODULE_DEFINITION = {
@@ -183,3 +187,161 @@ class ModuleUiTests(TestCase):
 
         self.assertRedirects(response, reverse('module_list'))
         self.assertEqual(Proposal.objects.count(), 0)
+
+    def test_owner_can_edit_draft_and_rehash(self):
+        self.login('owner')
+        self.client.post(
+            reverse('module_create'),
+            {'definition': json.dumps(MODULE_DEFINITION)},
+        )
+        module = ModuleDefinition.objects.get(key='equipment')
+        old_hash = module.definition_hash
+
+        edited = {
+            **MODULE_DEFINITION,
+            'label': 'Equipment Fleet',
+            'fields': [
+                {'key': 'name', 'type': 'string', 'required': True, 'max_length': 200},
+                {'key': 'serial', 'type': 'string', 'required': True, 'unique': True, 'max_length': 64},
+                {'key': 'status', 'type': 'enum', 'options': ['available', 'in_use', 'maintenance']},
+            ],
+        }
+        response = self.client.post(
+            reverse('module_edit', args=[str(module.id)]),
+            {'definition': json.dumps(edited)},
+        )
+
+        module.refresh_from_db()
+        self.assertRedirects(
+            response,
+            reverse('module_preview', args=[str(module.id)]),
+        )
+        self.assertEqual(module.label, 'Equipment Fleet')
+        self.assertNotEqual(old_hash, module.definition_hash)
+        self.assertEqual(module.definition['fields'][0]['max_length'], 200)
+
+    def test_manager_can_edit_draft(self):
+        self.login('manager')
+        self.client.post(
+            reverse('module_create'),
+            {'definition': json.dumps(MODULE_DEFINITION)},
+        )
+        module = ModuleDefinition.objects.get(key='equipment')
+
+        edited = {**MODULE_DEFINITION, 'label': 'Manager Equipment'}
+        response = self.client.post(
+            reverse('module_edit', args=[str(module.id)]),
+            {'definition': json.dumps(edited)},
+        )
+
+        module.refresh_from_db()
+        self.assertRedirects(
+            response,
+            reverse('module_preview', args=[str(module.id)]),
+        )
+        self.assertEqual(module.label, 'Manager Equipment')
+
+    def test_active_module_cannot_be_edited(self):
+        self.login('owner')
+        self.client.post(
+            reverse('module_create'),
+            {'definition': json.dumps(MODULE_DEFINITION)},
+        )
+        module = ModuleDefinition.objects.get(key='equipment')
+
+        principal = Principal(pk=str(self.owner.pk))
+        context = resolve_user_tenant_context(self.owner, str(self.tenant.id))
+        proposal = create_proposal(
+            principal,
+            context,
+            operation='module.activate',
+            payload={'definition_id': str(module.id)},
+            target_type='module',
+            target_id=str(module.id),
+        )
+        approve_proposal(principal, context, str(proposal.id))
+        execute_proposal(
+            principal,
+            context,
+            str(proposal.id),
+            idempotency_key='activate-for-edit-test',
+            request_id=uuid.uuid4(),
+        )
+        module.refresh_from_db()
+        self.assertEqual(module.status, 'active')
+
+        response = self.client.get(
+            reverse('module_edit', args=[str(module.id)])
+        )
+        self.assertRedirects(
+            response,
+            reverse('module_preview', args=[str(module.id)]),
+            fetch_redirect_response=False,
+        )
+        preview = self.client.get(
+            reverse('module_preview', args=[str(module.id)])
+        )
+        self.assertContains(preview, 'Active modules cannot be edited')
+        self.assertNotContains(preview, 'Edit draft')
+
+    def test_staff_cannot_open_edit(self):
+        self.login('owner')
+        self.client.post(
+            reverse('module_create'),
+            {'definition': json.dumps(MODULE_DEFINITION)},
+        )
+        module = ModuleDefinition.objects.get(key='equipment')
+
+        self.login('staff')
+        response = self.client.get(
+            reverse('module_edit', args=[str(module.id)])
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_foreign_tenant_edit_blocked(self):
+        self.login('owner')
+        self.client.post(
+            reverse('module_create'),
+            {'definition': json.dumps(MODULE_DEFINITION)},
+        )
+        owner_module = ModuleDefinition.objects.get(key='equipment')
+
+        self.login('other-owner')
+        self.client.post(
+            reverse('module_create'),
+            {'definition': json.dumps(MODULE_DEFINITION)},
+        )
+        foreign = ModuleDefinition.objects.get(
+            key='equipment',
+            tenant=self.other_tenant,
+        )
+        old_hash = foreign.definition_hash
+
+        self.login('owner')
+        response = self.client.get(
+            reverse('module_edit', args=[str(foreign.id)])
+        )
+
+        self.assertRedirects(response, reverse('module_list'))
+        foreign.refresh_from_db()
+        self.assertEqual(foreign.definition_hash, old_hash)
+        self.assertNotEqual(owner_module.id, foreign.id)
+
+    def test_invalid_json_keeps_draft(self):
+        self.login('owner')
+        self.client.post(
+            reverse('module_create'),
+            {'definition': json.dumps(MODULE_DEFINITION)},
+        )
+        module = ModuleDefinition.objects.get(key='equipment')
+        old_hash = module.definition_hash
+
+        response = self.client.post(
+            reverse('module_edit', args=[str(module.id)]),
+            {'definition': '{'},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Invalid JSON')
+        module.refresh_from_db()
+        self.assertEqual(module.definition_hash, old_hash)

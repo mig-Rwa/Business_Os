@@ -153,3 +153,11 @@ Responsibility: preserve durable choices and why they were made. Put requirement
 - Rationale: makes the activation path operable while preserving the existing proposal/approval/execution, hash, and tenant-isolation guarantees.
 - Alternatives considered: direct activation from the UI, manager-approved activation, or a generic module editor that bypasses validation.
 - Consequences / follow-up: module edit/version evolution, draft deletion policy, and PostgreSQL verification remain. The UI does not replace backend authorization or execution checks.
+
+## D-021 — Draft-only module editing
+- Date/status: 2026-12-16; T-004 draft-edit slice implemented with 6 UI tests.
+- Context and forces: operators need to correct a draft before activation, but active modules must remain immutable and hashes must reflect the current definition.
+- Decision: `update_module_draft` requires module-draft permission, tenant scope, draft status, and the same module key. It validates the new definition, updates label/definition, recomputes the canonical SHA-256 hash, and commits the save and audit event in one transaction. Active modules reject edits. The UI adds `/modules/<id>/edit/`; managers can edit drafts, staff get 403, and foreign-tenant edits redirect to the module list.
+- Rationale: keeps draft corrections inside the bounded definition/hash model while preventing active-module changes without a future version/activation path.
+- Alternatives considered: editing active definitions in place, allowing key changes, or a generic raw JSON update.
+- Consequences / follow-up: version history/evolution, draft deletion policy, and PostgreSQL verification remain. The current model has one definition row per tenant/key; editing replaces the draft rather than preserving prior versions.

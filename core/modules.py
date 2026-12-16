@@ -3,6 +3,7 @@ import json
 import re
 import uuid
 
+from django.db import transaction
 from django.utils import timezone
 
 from core.access import Permission, Principal, TenantContext
@@ -246,6 +247,48 @@ def preview_module_draft(
         'views': module.definition.get('views', {}),
         'access': module.definition.get('access', {}),
     }
+
+
+def update_module_draft(
+    principal: Principal,
+    context: TenantContext,
+    definition_id: object,
+    definition: object,
+) -> ModuleDefinition:
+    """Replace a draft definition and recompute its hash; active modules are immutable."""
+    require_permission(principal, context, Permission.MODULE_DRAFT)
+    try:
+        module = ModuleDefinition.objects.get(
+            pk=definition_id,
+            tenant_id=context.tenant_id,
+        )
+    except (ModuleDefinition.DoesNotExist, TypeError, ValueError):
+        raise ValueError('Module draft not found') from None
+
+    if module.status != ModuleDefinition.Status.DRAFT:
+        raise ValueError('Active modules cannot be edited')
+
+    normalized = _validate_definition(definition)
+    if normalized['key'] != module.key:
+        raise ValueError('Module key cannot be changed')
+
+    with transaction.atomic():
+        module.label = normalized['label']
+        module.definition = normalized
+        module.definition_hash = _definition_hash(normalized)
+        module.save()
+        record_audit_event(
+            principal,
+            context,
+            request_id=uuid.uuid4(),
+            channel=AuditEvent.Channel.WEB,
+            operation='module.draft.update',
+            decision=AuditEvent.Decision.ALLOW,
+            outcome=AuditEvent.Outcome.SUCCEEDED,
+            resource_type='module_definition',
+            resource_id=str(module.id),
+        )
+    return module
 
 
 def activate_module(payload: dict, principal: Principal, context: TenantContext) -> dict:

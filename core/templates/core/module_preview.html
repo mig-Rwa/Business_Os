@@ -18,6 +18,10 @@
     </tbody>
   </table>
 
+  {% if can_edit and preview.status == 'draft' %}
+    <p><a href="{% url 'module_edit' definition_id=preview.id %}">Edit draft</a></p>
+  {% endif %}
+
   {% if can_activate and preview.status == 'draft' %}
     <form method="post" action="{% url 'module_activate' definition_id=preview.id %}">
       {% csrf_token %}

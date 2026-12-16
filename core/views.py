@@ -17,7 +17,7 @@ from core.equipment import (
 )
 from core.fake_model import ChatIntent, ModelAdapterError
 from core.model_adapters import get_model_adapter
-from core.modules import create_module_draft, preview_module_draft
+from core.modules import create_module_draft, preview_module_draft, update_module_draft
 from core.registry import list_available_operations
 from core.models import Customer, Equipment, Membership, ModuleDefinition, Proposal
 from core.proposals import (
@@ -463,7 +463,7 @@ def module_list(request):
     return render(
         request,
         'core/modules.html',
-        {'modules': modules, 'can_activate': can_activate},
+        {'modules': modules, 'can_activate': can_activate, 'can_edit': True},
     )
 
 
@@ -499,6 +499,57 @@ def module_create(request):
 
 
 @login_required
+def module_edit(request, definition_id):
+    context = _context(request)
+    principal = _principal(request)
+    try:
+        require_permission(principal, context, Permission.MODULE_DRAFT)
+    except AccessDenied:
+        raise PermissionDenied('Access denied') from None
+
+    try:
+        module = ModuleDefinition.objects.get(
+            pk=definition_id,
+            tenant_id=context.tenant_id,
+        )
+    except (ModuleDefinition.DoesNotExist, TypeError, ValueError):
+        messages.error(request, 'Module draft not found')
+        return redirect('module_list')
+
+    if module.status != ModuleDefinition.Status.DRAFT:
+        messages.error(request, 'Active modules cannot be edited')
+        return redirect('module_preview', definition_id=module.id)
+
+    if request.method == 'POST':
+        raw = request.POST.get('definition', '')
+        try:
+            updated = update_module_draft(
+                principal,
+                context,
+                module.id,
+                json.loads(raw),
+            )
+        except json.JSONDecodeError as exc:
+            messages.error(request, f'Invalid JSON: {exc.msg}')
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        except AccessDenied:
+            messages.error(request, 'Access denied')
+        else:
+            messages.success(request, 'Module draft updated.')
+            return redirect('module_preview', definition_id=updated.id)
+
+    return render(
+        request,
+        'core/module_edit.html',
+        {
+            'module': module,
+            'definition_json': json.dumps(module.definition, indent=2),
+        },
+    )
+
+
+@login_required
 def module_preview(request, definition_id):
     context = _context(request)
     principal = _principal(request)
@@ -514,10 +565,16 @@ def module_preview(request, definition_id):
     except AccessDenied:
         can_activate = False
 
+    try:
+        require_permission(principal, context, Permission.MODULE_DRAFT)
+        can_edit = True
+    except AccessDenied:
+        can_edit = False
+
     return render(
         request,
         'core/module_preview.html',
-        {'preview': preview, 'can_activate': can_activate},
+        {'preview': preview, 'can_activate': can_activate, 'can_edit': can_edit},
     )
 
 

@@ -1,0 +1,23 @@
+{% extends 'core/base.html' %}
+{% block content %}
+<div class="card">
+  <h1>Edit {{ module.label }}</h1>
+  <p class="muted">
+    Key: <code>{{ module.key }}</code><br>
+    Status: {{ module.status }}<br>
+    Editing this draft recomputes its definition hash.
+  </p>
+
+  <form method="post">
+    {% csrf_token %}
+    <label for="definition">Module definition (JSON)</label><br>
+    <textarea id="definition" name="definition" rows="20">{{ definition_json }}</textarea>
+    <p><input type="submit" value="Save draft"></p>
+  </form>
+
+  <p>
+    <a href="{% url 'module_preview' definition_id=module.id %}">Preview</a>
+    | <a href="{% url 'module_list' %}">Back to modules</a>
+  </p>
+</div>
+{% endblock %}
