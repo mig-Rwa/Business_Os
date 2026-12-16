@@ -20,6 +20,7 @@
     button.danger, input[type=submit].danger { background: #b42318; }
     button.secondary, input[type=submit].secondary { background: #475467; }
     input[type=text] { padding: 8px; border: 1px solid #b8c0cc; border-radius: 4px; min-width: 260px; }
+    textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace; padding: 8px; border: 1px solid #b8c0cc; border-radius: 4px; }
     .messages { list-style: none; padding: 12px 16px; border-radius: 6px; margin: 0 0 20px; }
     .messages.success { background: #e7f6ec; color: #14532d; }
     .messages.error { background: #feeceb; color: #7a1b12; }
@@ -32,6 +33,7 @@
   <a href="{% url 'dashboard' %}"><strong>Business OS</strong></a>
   <a href="{% url 'customer_list' %}">Customers</a>
   <a href="{% url 'equipment_list' %}">Equipment</a>
+  <a href="{% url 'module_list' %}">Modules</a>
   <a href="{% url 'chat' %}">Chat</a>
   {% if user.is_authenticated %}
     <span style="margin-left:auto">{{ user.username }}</span>

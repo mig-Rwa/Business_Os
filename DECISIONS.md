@@ -145,3 +145,11 @@ Responsibility: preserve durable choices and why they were made. Put requirement
 - Rationale: keeps provider choice behind a narrow contract, makes misconfiguration fail closed, and prevents provider output from bypassing validation or approval.
 - Alternatives considered: hard-coding the fake adapter, direct provider calls in the view, or broad exception handling that retries or guesses intent.
 - Consequences / follow-up: choose and validate a provider schema, authentication, timeout/retry policy, telemetry, and data-processing terms; add prompt-injection and evaluation tests. Do not enable `http` before Rwanda legal/DPO and provider data-flow review; this is not a provider recommendation or legal opinion.
+
+## D-020 — Module management UI with approval-gated activation
+- Date/status: 2026-12-16; T-004 module UI slice implemented with 8 tests.
+- Context and forces: the module engine was usable only through backend services and chat proposals; operators needed a clear way to create a draft, preview it, and request owner approval without bypassing validation or activation rules.
+- Decision: `/modules/` lists tenant drafts/active modules; `/modules/new/` accepts a bounded JSON definition and creates a draft; `/modules/<id>/preview/` shows hash, field/required/views/access summary; POST `/modules/<id>/activate/` creates an owner-approved `module.activate` proposal. There is no direct activation route. Managers can draft but lack `MODULE_ACTIVATE`; staff get 403; foreign-tenant previews redirect to the module list.
+- Rationale: makes the activation path operable while preserving the existing proposal/approval/execution, hash, and tenant-isolation guarantees.
+- Alternatives considered: direct activation from the UI, manager-approved activation, or a generic module editor that bypasses validation.
+- Consequences / follow-up: module edit/version evolution, draft deletion policy, and PostgreSQL verification remain. The UI does not replace backend authorization or execution checks.

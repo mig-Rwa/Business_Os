@@ -1,3 +1,4 @@
+import json
 import uuid
 
 from django.contrib import messages
@@ -16,8 +17,9 @@ from core.equipment import (
 )
 from core.fake_model import ChatIntent, ModelAdapterError
 from core.model_adapters import get_model_adapter
+from core.modules import create_module_draft, preview_module_draft
 from core.registry import list_available_operations
-from core.models import Customer, Equipment, Membership, Proposal
+from core.models import Customer, Equipment, Membership, ModuleDefinition, Proposal
 from core.proposals import (
     ProposalError,
     approve_proposal,
@@ -438,6 +440,120 @@ def proposal_reject(request, proposal_id):
     else:
         messages.success(request, 'Proposal rejected.')
     return redirect('proposal_detail', proposal_id=proposal.id)
+
+
+@login_required
+def module_list(request):
+    context = _context(request)
+    principal = _principal(request)
+    try:
+        require_permission(principal, context, Permission.MODULE_DRAFT)
+    except AccessDenied:
+        raise PermissionDenied('Access denied') from None
+
+    try:
+        require_permission(principal, context, Permission.MODULE_ACTIVATE)
+        can_activate = True
+    except AccessDenied:
+        can_activate = False
+
+    modules = ModuleDefinition.objects.filter(
+        tenant_id=context.tenant_id,
+    ).order_by('key')
+    return render(
+        request,
+        'core/modules.html',
+        {'modules': modules, 'can_activate': can_activate},
+    )
+
+
+@login_required
+def module_create(request):
+    context = _context(request)
+    principal = _principal(request)
+    try:
+        require_permission(principal, context, Permission.MODULE_DRAFT)
+    except AccessDenied:
+        raise PermissionDenied('Access denied') from None
+
+    if request.method == 'POST':
+        raw = request.POST.get('definition', '')
+        try:
+            definition = json.loads(raw)
+            module = create_module_draft(principal, context, definition)
+        except json.JSONDecodeError as exc:
+            messages.error(request, f'Invalid JSON: {exc.msg}')
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        except AccessDenied:
+            messages.error(request, 'Access denied')
+        else:
+            messages.success(request, 'Module draft prepared.')
+            return redirect('module_preview', definition_id=module.id)
+
+    return render(
+        request,
+        'core/module_form.html',
+        {'definition_json': ''},
+    )
+
+
+@login_required
+def module_preview(request, definition_id):
+    context = _context(request)
+    principal = _principal(request)
+    try:
+        preview = preview_module_draft(principal, context, definition_id)
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        return redirect('module_list')
+
+    try:
+        require_permission(principal, context, Permission.MODULE_ACTIVATE)
+        can_activate = True
+    except AccessDenied:
+        can_activate = False
+
+    return render(
+        request,
+        'core/module_preview.html',
+        {'preview': preview, 'can_activate': can_activate},
+    )
+
+
+@login_required
+def module_activate(request, definition_id):
+    context = _context(request)
+    principal = _principal(request)
+
+    if request.method != 'POST':
+        return redirect('module_preview', definition_id=definition_id)
+
+    if not ModuleDefinition.objects.filter(
+        pk=definition_id,
+        tenant_id=context.tenant_id,
+    ).exists():
+        messages.error(request, 'Module draft not found')
+        return redirect('module_list')
+
+    try:
+        proposal = create_proposal(
+            principal,
+            context,
+            operation='module.activate',
+            payload={'definition_id': str(definition_id)},
+            target_type='module',
+            target_id=str(definition_id),
+        )
+    except ValueError as exc:
+        messages.error(request, str(exc))
+    except AccessDenied:
+        messages.error(request, 'Access denied')
+    else:
+        messages.success(request, 'Activation proposal prepared. Review it before execution.')
+        return redirect('proposal_detail', proposal_id=proposal.id)
+
+    return redirect('module_preview', definition_id=definition_id)
 
 
 @login_required

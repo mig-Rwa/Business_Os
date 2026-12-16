@@ -1,0 +1,19 @@
+{% extends 'core/base.html' %}
+{% block content %}
+<div class="card">
+  <h1>Create module draft</h1>
+  <p class="muted">
+    Bounded schema version 1 definition. The draft is not active until an owner-approved
+    activation proposal is executed.
+  </p>
+
+  <form method="post">
+    {% csrf_token %}
+    <label for="definition">Module definition (JSON)</label><br>
+    <textarea id="definition" name="definition" rows="20">{{ definition_json }}</textarea>
+    <p><input type="submit" value="Create draft"></p>
+  </form>
+
+  <p><a href="{% url 'module_list' %}">Back to modules</a></p>
+</div>
+{% endblock %}

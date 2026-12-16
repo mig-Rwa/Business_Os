@@ -33,10 +33,10 @@ Responsibility: track actionable work, owners, dependencies, and completion. Ref
 
 - [x] T-004 — Declarative module draft, validation, preview, version, and approval-gated activation.
   - Owner: Engineering team (TBD)
-  - Status: Backend slice implemented: bounded JSON validation, exact definition hash, draft-only storage, tenant-scoped preview, and owner-approved `module.activate` execution. Activation is atomic and blocks tampered hashes or duplicate active keys. No module UI, version/evolution path, or equipment records yet.
+  - Status: Backend and UI slice implemented: bounded JSON validation, exact definition hash, draft-only storage, tenant-scoped preview, owner-approved `module.activate` execution, and a module management UI for list/create/preview/activation-proposal. Managers can create drafts but cannot propose activation; staff cannot open module UI; preview is tenant-scoped. No version/evolution path or true concurrent PostgreSQL test yet.
   - Depends on: T-001; T-002 for approval-gated execution
   - Acceptance reference: A05, A06, A09, A15; drafts expose no tools; exact definition hash; activation atomic; only a bounded additive optional change initially.
-  - Decision references: D-002, D-004, D-012
+  - Decision references: D-002, D-004, D-012, D-020
 
 - [x] T-005 — Equipment dynamic records, typed customer relationship, unique serials, and scoped counts.
   - Owner: Engineering team (TBD)

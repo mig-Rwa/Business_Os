@@ -1,0 +1,33 @@
+{% extends 'core/base.html' %}
+{% block content %}
+<div class="card">
+  <h1>Modules</h1>
+  <p class="muted">Tenant-scoped module drafts and active definitions.</p>
+  <p><a href="{% url 'module_create' %}">Create module draft</a></p>
+
+  <table>
+    <thead>
+      <tr><th>Module</th><th>Status</th><th>Actions</th></tr>
+    </thead>
+    <tbody>
+      {% for module in modules %}
+        <tr>
+          <td>
+            {{ module.label }}<br>
+            <span class="muted">{{ module.key }}</span>
+          </td>
+          <td>{{ module.status }}</td>
+          <td>
+            <a href="{% url 'module_preview' definition_id=module.id %}">Preview</a>
+            {% if can_activate and module.status == 'draft' %}
+              | <a href="{% url 'module_activate' definition_id=module.id %}">Activate</a>
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="3">No modules yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

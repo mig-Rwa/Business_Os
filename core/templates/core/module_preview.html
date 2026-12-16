@@ -1,0 +1,32 @@
+{% extends 'core/base.html' %}
+{% block content %}
+<div class="card">
+  <h1>{{ preview.label }}</h1>
+  <p>
+    Key: <code>{{ preview.key }}</code><br>
+    Status: {{ preview.status }}<br>
+    Schema version: {{ preview.schema_version }}
+  </p>
+  <p class="muted">Definition hash: <code>{{ preview.definition_hash }}</code></p>
+
+  <table>
+    <tbody>
+      <tr><th>Fields</th><td>{{ preview.field_count }}</td></tr>
+      <tr><th>Required</th><td>{{ preview.required_fields|join:", "|default:"none" }}</td></tr>
+      <tr><th>Views</th><td>{{ preview.views|default:"{}" }}</td></tr>
+      <tr><th>Access</th><td>{{ preview.access|default:"{}" }}</td></tr>
+    </tbody>
+  </table>
+
+  {% if can_activate and preview.status == 'draft' %}
+    <form method="post" action="{% url 'module_activate' definition_id=preview.id %}">
+      {% csrf_token %}
+      <input type="submit" value="Prepare activation proposal">
+    </form>
+  {% elif preview.status == 'active' %}
+    <p class="muted">This module is active.</p>
+  {% endif %}
+
+  <p><a href="{% url 'module_list' %}">Back to modules</a></p>
+</div>
+{% endblock %}
