@@ -5,7 +5,7 @@ from typing import Callable
 from django.db import IntegrityError
 
 from core.access import Permission, Principal, Role, TenantContext
-from core.equipment import create_equipment
+from core.equipment import create_equipment, update_equipment
 from core.models import Customer
 from core.modules import activate_module
 
@@ -96,6 +96,13 @@ OPERATIONS: dict[str, OperationSpec] = {
         permission=Permission.EQUIPMENT_WRITE,
         approver_role=Role.OWNER,
         handler=create_equipment,
+        target_type='equipment',
+    ),
+    'equipment.update': OperationSpec(
+        name='equipment.update',
+        permission=Permission.EQUIPMENT_WRITE,
+        approver_role=Role.MANAGER,
+        handler=update_equipment,
         target_type='equipment',
     ),
 }

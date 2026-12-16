@@ -56,6 +56,8 @@ def _coerce_field(
     field: dict,
     value: object,
     context: TenantContext,
+    *,
+    exclude_equipment_id: object = None,
 ) -> object:
     field_type = field['type']
     field_key = field['key']
@@ -75,10 +77,13 @@ def _coerce_field(
         if max_length is not None and len(value) > max_length:
             raise ValueError(f'{field_key} must be at most {max_length} characters')
         if field.get('unique') and field_key == 'serial':
-            if Equipment.objects.filter(
+            serial_query = Equipment.objects.filter(
                 tenant_id=context.tenant_id,
                 serial=value,
-            ).exists():
+            )
+            if exclude_equipment_id is not None:
+                serial_query = serial_query.exclude(pk=exclude_equipment_id)
+            if serial_query.exists():
                 raise ValueError('Equipment serial already exists')
         return value
 
@@ -206,6 +211,140 @@ def create_equipment(
         'serial': equipment.serial,
         'status': equipment.status,
     }
+
+
+def _equipment_existing_values(
+    equipment: Equipment,
+    mapping: dict[str, dict],
+) -> dict[str, object]:
+    values = {}
+    for key in mapping:
+        if key == 'name':
+            values[key] = equipment.name
+        elif key == 'serial':
+            values[key] = equipment.serial
+        elif key == 'status':
+            values[key] = equipment.status
+        elif key == 'next_service':
+            values[key] = (
+                equipment.next_service_date.isoformat()
+                if equipment.next_service_date
+                else None
+            )
+        elif key == 'customer':
+            values[key] = str(equipment.customer_id) if equipment.customer_id else None
+        else:
+            values[key] = None
+    return values
+
+
+def update_equipment(
+    payload: dict,
+    principal: Principal,
+    context: TenantContext,
+) -> dict:
+    require_permission(principal, context, Permission.EQUIPMENT_WRITE)
+    module = _active_module(context)
+    mapping = _field_map(module)
+
+    try:
+        equipment_id = str(uuid.UUID(str(payload.get('equipment_id'))))
+    except (TypeError, ValueError):
+        raise ValueError('equipment_id must be a UUID') from None
+
+    try:
+        equipment = Equipment.objects.get(
+            id=equipment_id,
+            tenant_id=context.tenant_id,
+        )
+    except Equipment.DoesNotExist:
+        raise ValueError('Equipment not found') from None
+
+    provided = set(payload) - {'equipment_id'}
+    unknown = provided - mapping.keys()
+    if unknown:
+        raise ValueError(f'Unsupported equipment fields: {", ".join(sorted(unknown))}')
+    if not provided:
+        raise ValueError('No equipment fields provided')
+
+    existing = _equipment_existing_values(equipment, mapping)
+    values = {}
+    for key, field in mapping.items():
+        if key in provided:
+            values[key] = _coerce_field(
+                field,
+                payload[key],
+                context,
+                exclude_equipment_id=equipment.id,
+            )
+        else:
+            values[key] = _coerce_field(field, existing[key], context)
+
+    model_fields = {
+        'name': 'name',
+        'serial': 'serial',
+        'status': 'status',
+        'next_service': 'next_service_date',
+        'customer': 'customer',
+    }
+    updates = [(model_fields[key], values[key]) for key in provided]
+    try:
+        for field, value in updates:
+            setattr(equipment, field, value)
+        equipment.save(
+            update_fields=[field for field, _ in updates] + ['updated_at']
+        )
+    except IntegrityError:
+        raise ValueError('Equipment serial already exists') from None
+
+    return {
+        'equipment_id': str(equipment.id),
+        'name': equipment.name,
+        'serial': equipment.serial,
+        'status': equipment.status,
+    }
+
+
+def validate_equipment_update_payload(
+    principal: Principal,
+    context: TenantContext,
+    equipment_id: object,
+    payload: object,
+) -> bool:
+    require_permission(principal, context, Permission.EQUIPMENT_WRITE)
+    module = _active_module(context)
+    mapping = _field_map(module)
+
+    try:
+        equipment_id_value = str(uuid.UUID(str(equipment_id)))
+    except (TypeError, ValueError):
+        raise ValueError('equipment_id must be a UUID') from None
+
+    try:
+        equipment = Equipment.objects.get(
+            id=equipment_id_value,
+            tenant_id=context.tenant_id,
+        )
+    except Equipment.DoesNotExist:
+        raise ValueError('Equipment not found') from None
+
+    if not isinstance(payload, dict):
+        raise ValueError('Payload must be an object')
+    provided = set(payload) - {'equipment_id'}
+    unknown = provided - mapping.keys()
+    if unknown:
+        raise ValueError(f'Unsupported equipment fields: {", ".join(sorted(unknown))}')
+    if not provided:
+        raise ValueError('No equipment fields provided')
+
+    for key in provided:
+        _coerce_field(
+            mapping[key],
+            payload[key],
+            context,
+            exclude_equipment_id=equipment.id,
+        )
+    return True
 
 
 def _iso_date(value: object) -> str | None:

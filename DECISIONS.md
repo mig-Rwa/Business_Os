@@ -113,3 +113,11 @@ Responsibility: preserve durable choices and why they were made. Put requirement
 - Rationale: gives a usable manual path for verification while keeping the proposal/approval gate for mutations.
 - Alternatives considered: a separate query implementation, a generic JSON table, or exposing counts only through chat.
 - Consequences / follow-up: add equipment create/update forms and shared module registry parity; verify production adapter, PostgreSQL constraints/concurrency, and deployment.
+
+## D-016 — Equipment update through manager-approved proposals
+- Date/status: 2026-12-14; T-006 form slice implemented with 6 tests.
+- Context and forces: equipment records need controlled edits without bypassing serial uniqueness, tenant scoping, or the approval gate.
+- Decision: `equipment.update` is a manager-approved operation. The update view validates the full form with a self-excluding serial check, prepares a proposal bound to the equipment target, and execution revalidates through `update_equipment`. Cross-tenant customer references and duplicate serials are rejected before proposal creation; execution still enforces the rules atomically.
+- Rationale: keeps edits behind the existing proposal/approval/execution path and prevents the form precheck from weakening the execution-time guarantee.
+- Alternatives considered: direct form updates, owner-only updates, or a separate unserialized update path.
+- Consequences / follow-up: add equipment delete, shared module registry parity, production adapter, and PostgreSQL constraint/concurrency verification.

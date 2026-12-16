@@ -1,0 +1,41 @@
+{% extends 'core/base.html' %}
+{% block content %}
+<div class="card">
+  <h1>{% if mode == 'update' %}Edit equipment{% else %}Create equipment{% endif %}</h1>
+  <p class="muted">This prepares a proposal; it does not change equipment until it is approved and executed.</p>
+
+  <form method="post"
+        action="{% if mode == 'update' %}{% url 'equipment_update_propose' equipment_id=equipment.id %}{% else %}{% url 'equipment_propose' %}{% endif %}">
+    <label for="name">Name</label>
+    <input type="text" id="name" name="name" value="{{ values.name }}" required>
+
+    <label for="serial">Serial</label>
+    <input type="text" id="serial" name="serial" value="{{ values.serial }}" required>
+
+    <label for="status">Status</label>
+    <select id="status" name="status">
+      <option value="available" {% if values.status == 'available' %}selected{% endif %}>Available</option>
+      <option value="in_use" {% if values.status == 'in_use' %}selected{% endif %}>In use</option>
+      <option value="maintenance" {% if values.status == 'maintenance' %}selected{% endif %}>Maintenance</option>
+    </select>
+
+    <label for="next_service">Next service date</label>
+    <input type="date" id="next_service" name="next_service" value="{{ values.next_service }}">
+
+    <label for="customer">Customer</label>
+    <select id="customer" name="customer">
+      <option value="">Unassigned</option>
+      {% for customer in customers %}
+        <option value="{{ customer.id }}" {% if values.customer == customer.id|stringformat:"s" %}selected{% endif %}>
+          {{ customer.name }}
+        </option>
+      {% endfor %}
+    </select>
+
+    <p>
+      <input type="submit" value="Prepare proposal">
+      <a href="{% url 'equipment_list' %}">Back to equipment</a>
+    </p>
+  </form>
+</div>
+{% endblock %}

@@ -458,3 +458,222 @@ class EquipmentTests(TestCase):
         response = self.client.get(reverse('equipment_list'))
 
         self.assertEqual(response.status_code, 403)
+
+    def test_equipment_create_form_prepares_and_executes_proposal(self):
+        context = self.context(self.owner)
+        self.activate_equipment_module(self.owner, context)
+        self.assertTrue(self.client.login(username='owner', password=self.password))
+
+        response = self.client.post(
+            reverse('equipment_propose'),
+            {
+                'name': 'Forklift',
+                'serial': 'FLT-001',
+                'status': 'in_use',
+                'next_service': '2027-02-01',
+                'customer': '',
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        proposal = Proposal.objects.get(
+            operation='equipment.create',
+            status=Proposal.Status.PENDING,
+        )
+        approve_proposal(self.owner_principal, context, str(proposal.id))
+        execute_proposal(
+            self.owner_principal,
+            context,
+            str(proposal.id),
+            idempotency_key='form-create-1',
+            request_id=uuid.uuid4(),
+        )
+
+        equipment = Equipment.objects.get(serial='FLT-001')
+        self.assertEqual(equipment.name, 'Forklift')
+        self.assertEqual(equipment.status, 'in_use')
+        self.assertEqual(equipment.next_service_date.isoformat(), '2027-02-01')
+
+    def test_equipment_create_form_rejects_duplicate_serial(self):
+        context = self.context(self.owner)
+        self.activate_equipment_module(self.owner, context)
+        self.create_equipment(
+            self.owner,
+            context,
+            {'name': 'Forklift', 'serial': 'FLT-001'},
+            'form-dup-1',
+        )
+        self.assertTrue(self.client.login(username='owner', password=self.password))
+
+        response = self.client.post(
+            reverse('equipment_propose'),
+            {
+                'name': 'Another Forklift',
+                'serial': 'FLT-001',
+                'status': 'available',
+                'next_service': '',
+                'customer': '',
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'serial already exists')
+        self.assertEqual(
+            Proposal.objects.filter(
+                operation='equipment.create',
+                status=Proposal.Status.PENDING,
+            ).count(),
+            0,
+        )
+
+    def test_equipment_update_form_updates_record(self):
+        context = self.context(self.owner)
+        self.activate_equipment_module(self.owner, context)
+        customer = Customer.objects.create(tenant=self.tenant, name='Acme')
+        equipment = Equipment.objects.create(
+            tenant=self.tenant,
+            module_definition=ModuleDefinition.objects.get(
+                tenant=self.tenant,
+                key='equipment',
+                status=ModuleDefinition.Status.ACTIVE,
+            ),
+            name='Old Forklift',
+            serial='FLT-001',
+            status='available',
+            created_by=Membership.objects.get(user=self.owner, tenant=self.tenant),
+        )
+        self.assertTrue(self.client.login(username='owner', password=self.password))
+
+        response = self.client.post(
+            reverse('equipment_update_propose', kwargs={'equipment_id': str(equipment.id)}),
+            {
+                'name': 'New Forklift',
+                'serial': 'FLT-001',
+                'status': 'in_use',
+                'next_service': '2027-03-01',
+                'customer': str(customer.id),
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        proposal = Proposal.objects.get(
+            operation='equipment.update',
+            status=Proposal.Status.PENDING,
+        )
+        manager_context = self.context(self.manager)
+        approve_proposal(self.manager_principal, manager_context, str(proposal.id))
+        execute_proposal(
+            self.manager_principal,
+            manager_context,
+            str(proposal.id),
+            idempotency_key='form-update-1',
+            request_id=uuid.uuid4(),
+        )
+
+        equipment.refresh_from_db()
+        self.assertEqual(equipment.name, 'New Forklift')
+        self.assertEqual(equipment.status, 'in_use')
+        self.assertEqual(equipment.next_service_date.isoformat(), '2027-03-01')
+        self.assertEqual(equipment.customer, customer)
+
+    def test_equipment_update_form_rejects_duplicate_serial(self):
+        context = self.context(self.owner)
+        self.activate_equipment_module(self.owner, context)
+        self.create_equipment(
+            self.owner,
+            context,
+            {'name': 'Forklift', 'serial': 'FLT-001'},
+            'form-dup-update-1',
+        )
+        self.create_equipment(
+            self.owner,
+            context,
+            {'name': 'Other Forklift', 'serial': 'FLT-002'},
+            'form-dup-update-2',
+        )
+        first = Equipment.objects.get(serial='FLT-001')
+        self.assertTrue(self.client.login(username='owner', password=self.password))
+
+        response = self.client.post(
+            reverse('equipment_update_propose', kwargs={'equipment_id': str(first.id)}),
+            {
+                'name': 'Forklift',
+                'serial': 'FLT-002',
+                'status': 'available',
+                'next_service': '',
+                'customer': '',
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'serial already exists')
+        self.assertEqual(
+            Proposal.objects.filter(operation='equipment.update').count(),
+            0,
+        )
+
+    def test_equipment_update_form_rejects_cross_tenant_customer(self):
+        context = self.context(self.owner)
+        other_context = self.context(self.other_owner, self.other_tenant)
+        self.activate_equipment_module(self.owner, context)
+        self.activate_equipment_module(self.other_owner, other_context)
+        foreign_customer = Customer.objects.create(
+            tenant=self.other_tenant,
+            name='Foreign Customer',
+        )
+        equipment = Equipment.objects.create(
+            tenant=self.tenant,
+            module_definition=ModuleDefinition.objects.get(
+                tenant=self.tenant,
+                key='equipment',
+                status=ModuleDefinition.Status.ACTIVE,
+            ),
+            name='Forklift',
+            serial='FLT-001',
+            status='available',
+            created_by=Membership.objects.get(user=self.owner, tenant=self.tenant),
+        )
+        self.assertTrue(self.client.login(username='owner', password=self.password))
+
+        response = self.client.post(
+            reverse('equipment_update_propose', kwargs={'equipment_id': str(equipment.id)}),
+            {
+                'name': 'Forklift',
+                'serial': 'FLT-001',
+                'status': 'available',
+                'next_service': '',
+                'customer': str(foreign_customer.id),
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Reference customer not found')
+        self.assertEqual(
+            Proposal.objects.filter(operation='equipment.update').count(),
+            0,
+        )
+
+    def test_staff_cannot_open_equipment_forms(self):
+        context = self.context(self.owner)
+        self.activate_equipment_module(self.owner, context)
+        equipment = Equipment.objects.create(
+            tenant=self.tenant,
+            module_definition=ModuleDefinition.objects.get(
+                tenant=self.tenant,
+                key='equipment',
+                status=ModuleDefinition.Status.ACTIVE,
+            ),
+            name='Forklift',
+            serial='FLT-001',
+            status='available',
+            created_by=Membership.objects.get(user=self.owner, tenant=self.tenant),
+        )
+        self.assertTrue(self.client.login(username='staff', password=self.password))
+
+        create_response = self.client.get(reverse('equipment_propose'))
+        update_response = self.client.get(
+            reverse('equipment_update_propose', kwargs={'equipment_id': str(equipment.id)})
+        )
+
+        self.assertEqual(create_response.status_code, 403)
+        self.assertEqual(update_response.status_code, 403)

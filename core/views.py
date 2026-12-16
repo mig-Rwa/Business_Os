@@ -13,9 +13,10 @@ from core.equipment import (
     equipment_counts,
     list_equipment,
     validate_equipment_payload,
+    validate_equipment_update_payload,
 )
 from core.fake_model import ChatIntent, FakeModelAdapter, ModelAdapterError
-from core.models import Customer, Membership, Proposal
+from core.models import Customer, Equipment, Membership, Proposal
 from core.proposals import (
     ProposalError,
     approve_proposal,
@@ -175,6 +176,142 @@ def equipment_list(request):
         request,
         'core/equipment.html',
         {'result': result, 'counts': counts, 'status': status or ''},
+    )
+
+
+@login_required
+def equipment_propose(request):
+    context = _context(request)
+    principal = _principal(request)
+    try:
+        require_permission(principal, context, Permission.EQUIPMENT_WRITE)
+    except AccessDenied:
+        raise PermissionDenied('Access denied') from None
+
+    if request.method == 'POST':
+        values = {
+            'name': request.POST.get('name', '').strip(),
+            'serial': request.POST.get('serial', '').strip(),
+            'status': request.POST.get('status', '').strip(),
+            'next_service': request.POST.get('next_service', '').strip(),
+            'customer': request.POST.get('customer', '').strip(),
+        }
+        payload = {
+            'name': values['name'],
+            'serial': values['serial'],
+            'status': values['status'] or None,
+            'next_service': values['next_service'] or None,
+            'customer': values['customer'] or None,
+        }
+        try:
+            validate_equipment_payload(principal, context, payload)
+            proposal = create_proposal(
+                principal,
+                context,
+                operation='equipment.create',
+                payload=payload,
+            )
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        except AccessDenied:
+            messages.error(request, 'Access denied')
+        else:
+            messages.success(request, 'Proposal prepared. Review it before execution.')
+            return redirect('proposal_detail', proposal_id=proposal.id)
+
+    customers = Customer.objects.filter(tenant_id=context.tenant_id).order_by('name')
+    return render(
+        request,
+        'core/equipment_form.html',
+        {
+            'mode': 'create',
+            'equipment': None,
+            'customers': customers,
+            'values': {
+                'name': '',
+                'serial': '',
+                'status': 'available',
+                'next_service': '',
+                'customer': '',
+            },
+        },
+    )
+
+
+@login_required
+def equipment_update_propose(request, equipment_id):
+    context = _context(request)
+    principal = _principal(request)
+    try:
+        require_permission(principal, context, Permission.EQUIPMENT_WRITE)
+    except AccessDenied:
+        raise PermissionDenied('Access denied') from None
+
+    if request.method == 'POST':
+        values = {
+            'name': request.POST.get('name', '').strip(),
+            'serial': request.POST.get('serial', '').strip(),
+            'status': request.POST.get('status', '').strip(),
+            'next_service': request.POST.get('next_service', '').strip(),
+            'customer': request.POST.get('customer', '').strip(),
+        }
+        payload = {
+            'equipment_id': str(equipment_id),
+            'name': values['name'],
+            'serial': values['serial'],
+            'status': values['status'] or None,
+            'next_service': values['next_service'] or None,
+            'customer': values['customer'] or None,
+        }
+        try:
+            Equipment.objects.get(pk=equipment_id, tenant_id=context.tenant_id)
+            validate_equipment_update_payload(
+                principal,
+                context,
+                equipment_id,
+                payload,
+            )
+            proposal = create_proposal(
+                principal,
+                context,
+                operation='equipment.update',
+                payload=payload,
+                target_id=str(equipment_id),
+            )
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        except AccessDenied:
+            messages.error(request, 'Access denied')
+        else:
+            messages.success(request, 'Proposal prepared. Review it before execution.')
+            return redirect('proposal_detail', proposal_id=proposal.id)
+
+    try:
+        equipment = Equipment.objects.get(pk=equipment_id, tenant_id=context.tenant_id)
+    except Equipment.DoesNotExist:
+        messages.error(request, 'Equipment not found')
+        equipment = None
+
+    customers = Customer.objects.filter(tenant_id=context.tenant_id).order_by('name')
+    return render(
+        request,
+        'core/equipment_form.html',
+        {
+            'mode': 'update',
+            'equipment': equipment,
+            'customers': customers,
+            'values': {
+                'name': equipment.name if equipment else '',
+                'serial': equipment.serial if equipment else '',
+                'status': equipment.status if equipment else 'available',
+                'next_service': (
+                    equipment.next_service_date.isoformat()
+                    if equipment and equipment.next_service_date
+                    else ''
+                ),
+                'customer': str(equipment.customer_id) if equipment and equipment.customer_id else '',
+            },
+        },
     )
 
 
