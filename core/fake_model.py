@@ -55,6 +55,8 @@ class FakeModelAdapter:
             return ChatIntent(action='list_equipment')
         if lowered in {'equipment counts', 'counts by status', 'equipment count'}:
             return ChatIntent(action='equipment_counts')
+        if lowered in {'list capabilities', 'show capabilities', 'capabilities'}:
+            return ChatIntent(action='list_capabilities')
         if lowered in {'help', 'what can you do'}:
             return ChatIntent(action='help')
 

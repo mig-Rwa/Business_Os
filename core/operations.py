@@ -17,6 +17,7 @@ class OperationSpec:
     approver_role: Role
     handler: Callable[[dict, Principal, TenantContext], dict]
     target_type: str
+    version: int = 1
 
 
 def _text_field(payload: dict, field: str, max_length: int) -> str:
