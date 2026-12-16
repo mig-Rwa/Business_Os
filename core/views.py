@@ -16,7 +16,7 @@ from core.equipment import (
     validate_equipment_update_payload,
 )
 from core.fake_model import ChatIntent, FakeModelAdapter, ModelAdapterError
-from core.registry import list_operations
+from core.registry import list_available_operations
 from core.models import Customer, Equipment, Membership, Proposal
 from core.proposals import (
     ProposalError,
@@ -506,7 +506,7 @@ def chat(request):
                     f"maintenance {by_status['maintenance']}."
                 )
         elif intent.action == 'list_capabilities':
-            capabilities = list_operations(principal, context)
+            capabilities = list_available_operations(principal, context)
             ids = ', '.join(item['capability_id'] for item in capabilities[:20])
             response = f'Available capabilities: {ids or "none"}.'
         elif intent.action == 'create_customer':

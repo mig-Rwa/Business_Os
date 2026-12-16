@@ -40,17 +40,17 @@ Responsibility: track actionable work, owners, dependencies, and completion. Ref
 
 - [x] T-005 — Equipment dynamic records, typed customer relationship, unique serials, and scoped counts.
   - Owner: Engineering team (TBD)
-  - Status: Backend slice implemented: equipment records bound to the active `equipment` module definition, typed string/enum/date/reference validation, tenant-scoped customer references, unique per-tenant serials, owner-approved creation, scoped list/count queries, and chat preparation with pre-proposal validation. No update/delete, equipment UI, or true concurrent PostgreSQL test yet.
+  - Status: Backend slice implemented: equipment records bound to the active `equipment` module definition, typed string/enum/date/reference validation, tenant-scoped customer references, unique per-tenant serials, owner-approved creation, manager-approved updates, owner-approved deletion, web dashboard/forms, scoped list/count queries, and chat preparation with pre-proposal validation. No true concurrent PostgreSQL test yet.
   - Depends on: T-001; T-002; T-004
   - Acceptance reference: A07, A08, A13; concurrent duplicate serial, wrong-type/cross-tenant/dangling reference, invalid date, rollback, and fixture-count tests.
   - Decision references: D-002, D-003, D-013
 
 - [x] T-006 — Web dashboard and web chat using the same registry, with fake-model failure and malformed-output behavior.
   - Owner: Engineering team (TBD)
-  - Status: Web slice implemented: customer and equipment dashboards with list/filter/scoped counts, equipment create/update/delete forms with owner/manager approval, proposal flows, chat using the same services/proposals, and fake-model `normal`/`fail`/`malformed` modes. Model failures and non-intent output fail closed with a manual-dashboard fallback; an adapter returning `None` is treated as unsupported input, not a model error. No shared registry for every future module or production adapter yet; PostgreSQL verification remains.
+  - Status: Web slice implemented: customer and equipment dashboards with list/filter/scoped counts, equipment create/update/delete forms with owner/manager approval, proposal flows, chat using the same services/proposals, and fake-model `normal`/`fail`/`malformed` modes. Model failures and non-intent output fail closed with a manual-dashboard fallback; an adapter returning `None` is treated as unsupported input, not a model error. Shared operation registry now carries module keys and active-module gating; production adapter and PostgreSQL verification remain.
   - Depends on: T-003-T-005
   - Acceptance reference: A02, A11, A15; model unavailable/malformed, prompt injection, and manual fallback tests.
-  - Decision references: D-001, D-005, D-014, D-015, D-016, D-017
+  - Decision references: D-001, D-005, D-014, D-015, D-016, D-017, D-018
 
 - [ ] T-007 — Telegram identity linking and webhook integration after backend and Rwanda data-flow gates.
   - Owner: Engineering team (TBD)

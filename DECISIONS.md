@@ -129,3 +129,11 @@ Responsibility: preserve durable choices and why they were made. Put requirement
 - Rationale: makes deletion explicit and auditable while keeping the existing proposal/approval/execution and idempotency guarantees.
 - Alternatives considered: direct deletion from the list, manager-approved deletion, or a hard delete without a proposal.
 - Consequences / follow-up: add shared module registry parity, production adapter, and PostgreSQL constraint/concurrency verification; consider soft-delete/audit retention policy if deletion must be reversible.
+
+## D-018 — Module-keyed operations and active-module gating
+- Date/status: 2026-12-16; T-006 registry parity slice implemented with 6 tests.
+- Context and forces: a shared registry must cover future modules, but exposing module operations before activation would leak capabilities and could prepare invalid proposals.
+- Decision: `OperationSpec` carries a `module_key`; customer operations use `customer`, equipment operations use `equipment`, and `module.activate` is unbound. `list_operations` filters by current permission; `list_available_operations` also filters by active `ModuleDefinition` keys for the tenant. Chat capability listing uses the available set. New modules attach operations to their module key and must activate before capabilities appear.
+- Rationale: keeps one authorization/proposal registry while preventing inactive modules from being offered; activation remains owner-approved and hashed.
+- Alternatives considered: a global operation list with no module binding, duplicate module-specific registries, or letting the model choose actions from all definitions.
+- Consequences / follow-up: production adapter, module UI/version evolution, and PostgreSQL verification. Every future module must register operations under its key and activate its module before use.

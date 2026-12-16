@@ -18,6 +18,7 @@ class OperationSpec:
     handler: Callable[[dict, Principal, TenantContext], dict]
     target_type: str
     version: int = 1
+    module_key: str | None = None
 
 
 def _text_field(payload: dict, field: str, max_length: int) -> str:
@@ -77,6 +78,7 @@ OPERATIONS: dict[str, OperationSpec] = {
         approver_role=Role.OWNER,
         handler=create_customer,
         target_type='customer',
+        module_key='customer',
     ),
     'customer.update': OperationSpec(
         name='customer.update',
@@ -84,6 +86,7 @@ OPERATIONS: dict[str, OperationSpec] = {
         approver_role=Role.MANAGER,
         handler=update_customer,
         target_type='customer',
+        module_key='customer',
     ),
     'module.activate': OperationSpec(
         name='module.activate',
@@ -98,6 +101,7 @@ OPERATIONS: dict[str, OperationSpec] = {
         approver_role=Role.OWNER,
         handler=create_equipment,
         target_type='equipment',
+        module_key='equipment',
     ),
     'equipment.update': OperationSpec(
         name='equipment.update',
@@ -105,6 +109,7 @@ OPERATIONS: dict[str, OperationSpec] = {
         approver_role=Role.MANAGER,
         handler=update_equipment,
         target_type='equipment',
+        module_key='equipment',
     ),
     'equipment.delete': OperationSpec(
         name='equipment.delete',
@@ -112,6 +117,7 @@ OPERATIONS: dict[str, OperationSpec] = {
         approver_role=Role.OWNER,
         handler=delete_equipment,
         target_type='equipment',
+        module_key='equipment',
     ),
 }
 
