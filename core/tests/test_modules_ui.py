@@ -6,7 +6,14 @@ from django.test import TestCase
 from django.urls import reverse
 
 from core.access import Principal
-from core.models import AuditEvent, Membership, ModuleDefinition, Proposal, Tenant
+from core.models import (
+    AuditEvent,
+    Membership,
+    ModuleDefinition,
+    ModuleDefinitionVersion,
+    Proposal,
+    Tenant,
+)
 from core.proposals import approve_proposal, create_proposal, execute_proposal
 from core.services import resolve_user_tenant_context
 
@@ -447,3 +454,71 @@ class ModuleUiTests(TestCase):
         self.assertTrue(
             ModuleDefinition.objects.filter(id=foreign.id).exists()
         )
+
+    def test_edit_creates_version_history(self):
+        self.login('owner')
+        self.client.post(
+            reverse('module_create'),
+            {'definition': json.dumps(MODULE_DEFINITION)},
+        )
+        module = ModuleDefinition.objects.get(key='equipment')
+        old_hash = module.definition_hash
+
+        edited = {
+            **MODULE_DEFINITION,
+            'label': 'Equipment Fleet',
+            'fields': [
+                {'key': 'name', 'type': 'string', 'required': True, 'max_length': 200},
+                {'key': 'serial', 'type': 'string', 'required': True, 'unique': True, 'max_length': 64},
+                {'key': 'status', 'type': 'enum', 'options': ['available', 'in_use', 'maintenance']},
+            ],
+        }
+        self.client.post(
+            reverse('module_edit', args=[str(module.id)]),
+            {'definition': json.dumps(edited)},
+        )
+        module.refresh_from_db()
+        versions = list(module.versions.order_by('version'))
+
+        self.assertEqual(len(versions), 2)
+        self.assertEqual(versions[0].definition_hash, old_hash)
+        self.assertEqual(versions[1].definition_hash, module.definition_hash)
+
+    def test_delete_cascades_versions(self):
+        self.login('owner')
+        self.client.post(
+            reverse('module_create'),
+            {'definition': json.dumps(MODULE_DEFINITION)},
+        )
+        module = ModuleDefinition.objects.get(key='equipment')
+        self.client.post(
+            reverse('module_edit', args=[str(module.id)]),
+            {'definition': json.dumps({**MODULE_DEFINITION, 'label': 'Edited'})},
+        )
+
+        self.client.post(reverse('module_delete', args=[str(module.id)]))
+
+        self.assertFalse(
+            ModuleDefinitionVersion.objects.filter(module_id=module.id).exists()
+        )
+
+    def test_preview_shows_version_history(self):
+        self.login('owner')
+        self.client.post(
+            reverse('module_create'),
+            {'definition': json.dumps(MODULE_DEFINITION)},
+        )
+        module = ModuleDefinition.objects.get(key='equipment')
+        self.client.post(
+            reverse('module_edit', args=[str(module.id)]),
+            {'definition': json.dumps({**MODULE_DEFINITION, 'label': 'Edited'})},
+        )
+        module.refresh_from_db()
+        latest_hash = module.versions.order_by('-version').first().definition_hash
+
+        preview = self.client.get(
+            reverse('module_preview', args=[str(module.id)])
+        )
+        self.assertEqual(preview.status_code, 200)
+        self.assertContains(preview, 'Version history')
+        self.assertContains(preview, latest_hash)

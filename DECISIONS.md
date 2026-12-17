@@ -167,3 +167,11 @@ Responsibility: preserve durable choices and why they were made. Put requirement
 - Rationale: keeps draft cleanup explicit and auditable while preserving active-module immutability and the PROTECT relationship to equipment records.
 - Alternatives considered: soft-delete status, deleting without audit, or allowing active-module deletion after a warning.
 - Consequences / follow-up: retention/legal policy for deleted definitions, version history/evolution, and PostgreSQL verification remain. Equipment PROTECT means a draft with dependent records would fail closed rather than delete silently.
+
+## D-023 — Module definition version history
+- Date/status: 2026-12-17; T-004 version-history slice implemented with 3 tests.
+- Context and forces: draft edits replace the current definition, so prior draft content was not recoverable; operators need an auditable history without changing the current one-row-per-key model or active-module rules.
+- Decision: `ModuleDefinitionVersion` stores an immutable snapshot (version number, normalized definition, hash, creator, timestamp) for every draft creation and draft edit. The current `ModuleDefinition` remains authoritative; versions cascade when a draft is deleted; preview shows the count and history. Editing active modules remains blocked. Historical-version restore/activation is not implemented yet.
+- Rationale: preserves prior definitions and hashes while avoiding a schema/constraint migration that would require redefining active-module uniqueness and equipment binding.
+- Alternatives considered: multiple current module rows per key, a separate revision table with activation of old rows, or audit-only history without definition snapshots.
+- Consequences / follow-up: restore/activate a historical version, backfill versions for drafts created before this migration, and PostgreSQL verification remain.

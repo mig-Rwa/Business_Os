@@ -7,7 +7,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from core.access import Permission, Principal, TenantContext
-from core.models import AuditEvent, ModuleDefinition
+from core.models import AuditEvent, ModuleDefinition, ModuleDefinitionVersion
 from core.services import record_audit_event, require_permission
 
 
@@ -196,27 +196,35 @@ def create_module_draft(
     ).exists():
         raise ValueError('Module key already exists for this tenant')
 
-    module = ModuleDefinition.objects.create(
-        tenant_id=context.tenant_id,
-        key=normalized['key'],
-        label=normalized['label'],
-        schema_version=1,
-        definition=normalized,
-        definition_hash=_definition_hash(normalized),
-        status=ModuleDefinition.Status.DRAFT,
-        created_by_id=context.membership_id,
-    )
-    record_audit_event(
-        principal,
-        context,
-        request_id=uuid.uuid4(),
-        channel=AuditEvent.Channel.WEB,
-        operation='module.draft',
-        decision=AuditEvent.Decision.ALLOW,
-        outcome=AuditEvent.Outcome.SUCCEEDED,
-        resource_type='module_definition',
-        resource_id=str(module.id),
-    )
+    with transaction.atomic():
+        module = ModuleDefinition.objects.create(
+            tenant_id=context.tenant_id,
+            key=normalized['key'],
+            label=normalized['label'],
+            schema_version=1,
+            definition=normalized,
+            definition_hash=_definition_hash(normalized),
+            status=ModuleDefinition.Status.DRAFT,
+            created_by_id=context.membership_id,
+        )
+        ModuleDefinitionVersion.objects.create(
+            module=module,
+            version=1,
+            definition=normalized,
+            definition_hash=module.definition_hash,
+            created_by_id=context.membership_id,
+        )
+        record_audit_event(
+            principal,
+            context,
+            request_id=uuid.uuid4(),
+            channel=AuditEvent.Channel.WEB,
+            operation='module.draft',
+            decision=AuditEvent.Decision.ALLOW,
+            outcome=AuditEvent.Outcome.SUCCEEDED,
+            resource_type='module_definition',
+            resource_id=str(module.id),
+        )
     return module
 
 
@@ -235,6 +243,13 @@ def preview_module_draft(
         raise ValueError('Module draft not found') from None
 
     fields = module.definition.get('fields', [])
+    versions = list(
+        module.versions.order_by('version').values(
+            'version',
+            'definition_hash',
+            'created_at',
+        )
+    )
     return {
         'id': str(module.id),
         'key': module.key,
@@ -246,6 +261,8 @@ def preview_module_draft(
         'required_fields': [field['key'] for field in fields if field['required']],
         'views': module.definition.get('views', {}),
         'access': module.definition.get('access', {}),
+        'version_count': len(versions),
+        'versions': versions,
     }
 
 
@@ -273,10 +290,23 @@ def update_module_draft(
         raise ValueError('Module key cannot be changed')
 
     with transaction.atomic():
+        previous_version = (
+            module.versions.order_by('-version').first()
+        )
+        next_version = (
+            previous_version.version + 1 if previous_version else 1
+        )
         module.label = normalized['label']
         module.definition = normalized
         module.definition_hash = _definition_hash(normalized)
         module.save()
+        ModuleDefinitionVersion.objects.create(
+            module=module,
+            version=next_version,
+            definition=normalized,
+            definition_hash=module.definition_hash,
+            created_by_id=context.membership_id,
+        )
         record_audit_event(
             principal,
             context,

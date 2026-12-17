@@ -169,6 +169,38 @@ class ModuleDefinition(models.Model):
         ]
 
 
+class ModuleDefinitionVersion(models.Model):
+    id = models.UUIDField(
+        default=uuid.uuid4,
+        editable=False,
+        primary_key=True,
+        serialize=False,
+    )
+    module = models.ForeignKey(
+        ModuleDefinition,
+        on_delete=models.CASCADE,
+        related_name='versions',
+    )
+    version = models.PositiveIntegerField()
+    definition = models.JSONField()
+    definition_hash = models.CharField(max_length=64)
+    created_by = models.ForeignKey(
+        Membership,
+        on_delete=models.PROTECT,
+        related_name='module_version_creations',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ('version',)
+        constraints = [
+            models.UniqueConstraint(
+                fields=('module', 'version'),
+                name='uniq_module_definition_version',
+            )
+        ]
+
+
 class Equipment(models.Model):
     class Status(models.TextChoices):
         AVAILABLE = 'available', 'Available'
