@@ -1,0 +1,17 @@
+{% extends 'core/base.html' %}
+{% block content %}
+<div class="card">
+  <h1>Delete {{ module.label }}?</h1>
+  <p>
+    Key: <code>{{ module.key }}</code><br>
+    Status: {{ module.status }}<br>
+    This permanently removes the draft. Active modules cannot be deleted.
+  </p>
+
+  <form method="post">
+    {% csrf_token %}
+    <input type="submit" class="danger" value="Delete draft">
+    <a href="{% url 'module_preview' definition_id=module.id %}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

@@ -160,4 +160,10 @@ Responsibility: preserve durable choices and why they were made. Put requirement
 - Decision: `update_module_draft` requires module-draft permission, tenant scope, draft status, and the same module key. It validates the new definition, updates label/definition, recomputes the canonical SHA-256 hash, and commits the save and audit event in one transaction. Active modules reject edits. The UI adds `/modules/<id>/edit/`; managers can edit drafts, staff get 403, and foreign-tenant edits redirect to the module list.
 - Rationale: keeps draft corrections inside the bounded definition/hash model while preventing active-module changes without a future version/activation path.
 - Alternatives considered: editing active definitions in place, allowing key changes, or a generic raw JSON update.
-- Consequences / follow-up: version history/evolution, draft deletion policy, and PostgreSQL verification remain. The current model has one definition row per tenant/key; editing replaces the draft rather than preserving prior versions.
+## D-022 — Draft-only deletion with audit
+- Date/status: 2026-12-16; T-004 draft-deletion slice implemented with 4 UI tests.
+- Context and forces: operators need to remove an unused draft without touching active modules or leaving deletion unlogged.
+- Decision: `delete_module_draft` requires module-draft permission, tenant scope, and draft status; it deletes in a transaction and writes an audit event with the deleted resource ID. Active/retired modules reject deletion. The UI adds a confirmation page at `/modules/<id>/delete/`; staff get 403 and foreign-tenant deletions redirect to the module list. This is a hard delete, not soft deletion.
+- Rationale: keeps draft cleanup explicit and auditable while preserving active-module immutability and the PROTECT relationship to equipment records.
+- Alternatives considered: soft-delete status, deleting without audit, or allowing active-module deletion after a warning.
+- Consequences / follow-up: retention/legal policy for deleted definitions, version history/evolution, and PostgreSQL verification remain. Equipment PROTECT means a draft with dependent records would fail closed rather than delete silently.

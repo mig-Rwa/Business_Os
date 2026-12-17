@@ -19,7 +19,10 @@
   </table>
 
   {% if can_edit and preview.status == 'draft' %}
-    <p><a href="{% url 'module_edit' definition_id=preview.id %}">Edit draft</a></p>
+    <p>
+      <a href="{% url 'module_edit' definition_id=preview.id %}">Edit draft</a>
+      | <a href="{% url 'module_delete' definition_id=preview.id %}">Delete draft</a>
+    </p>
   {% endif %}
 
   {% if can_activate and preview.status == 'draft' %}

@@ -291,6 +291,41 @@ def update_module_draft(
     return module
 
 
+def delete_module_draft(
+    principal: Principal,
+    context: TenantContext,
+    definition_id: object,
+) -> dict:
+    """Delete a draft module after audit; active/retired modules are immutable."""
+    require_permission(principal, context, Permission.MODULE_DRAFT)
+    try:
+        module = ModuleDefinition.objects.get(
+            pk=definition_id,
+            tenant_id=context.tenant_id,
+        )
+    except (ModuleDefinition.DoesNotExist, TypeError, ValueError):
+        raise ValueError('Module draft not found') from None
+
+    if module.status != ModuleDefinition.Status.DRAFT:
+        raise ValueError('Only drafts can be deleted')
+
+    module_id = str(module.id)
+    with transaction.atomic():
+        module.delete()
+        record_audit_event(
+            principal,
+            context,
+            request_id=uuid.uuid4(),
+            channel=AuditEvent.Channel.WEB,
+            operation='module.draft.delete',
+            decision=AuditEvent.Decision.ALLOW,
+            outcome=AuditEvent.Outcome.SUCCEEDED,
+            resource_type='module_definition',
+            resource_id=module_id,
+        )
+    return {'module_id': module_id}
+
+
 def activate_module(payload: dict, principal: Principal, context: TenantContext) -> dict:
     """Execution handler for the approval-gated module.activate operation."""
     definition_id = _parse_definition_id(payload)

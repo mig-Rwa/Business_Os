@@ -18,6 +18,7 @@ urlpatterns = [
     path('modules/new/', views.module_create, name='module_create'),
     path('modules/<uuid:definition_id>/preview/', views.module_preview, name='module_preview'),
     path('modules/<uuid:definition_id>/edit/', views.module_edit, name='module_edit'),
+    path('modules/<uuid:definition_id>/delete/', views.module_delete, name='module_delete'),
     path('modules/<uuid:definition_id>/activate/', views.module_activate, name='module_activate'),
     path('proposals/<uuid:proposal_id>/', views.proposal_detail, name='proposal_detail'),
     path('proposals/<uuid:proposal_id>/approve/', views.proposal_approve, name='proposal_approve'),

@@ -6,7 +6,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from core.access import Principal
-from core.models import Membership, ModuleDefinition, Proposal, Tenant
+from core.models import AuditEvent, Membership, ModuleDefinition, Proposal, Tenant
 from core.proposals import approve_proposal, create_proposal, execute_proposal
 from core.services import resolve_user_tenant_context
 
@@ -345,3 +345,105 @@ class ModuleUiTests(TestCase):
         self.assertContains(response, 'Invalid JSON')
         module.refresh_from_db()
         self.assertEqual(module.definition_hash, old_hash)
+
+    def activate_module(self, module):
+        principal = Principal(pk=str(self.owner.pk))
+        context = resolve_user_tenant_context(self.owner, str(self.tenant.id))
+        proposal = create_proposal(
+            principal,
+            context,
+            operation='module.activate',
+            payload={'definition_id': str(module.id)},
+            target_type='module',
+            target_id=str(module.id),
+        )
+        approve_proposal(principal, context, str(proposal.id))
+        execute_proposal(
+            principal,
+            context,
+            str(proposal.id),
+            idempotency_key=f'activate-{uuid.uuid4()}',
+            request_id=uuid.uuid4(),
+        )
+
+    def test_owner_can_delete_draft(self):
+        self.login('owner')
+        self.client.post(
+            reverse('module_create'),
+            {'definition': json.dumps(MODULE_DEFINITION)},
+        )
+        module = ModuleDefinition.objects.get(key='equipment')
+
+        response = self.client.post(
+            reverse('module_delete', args=[str(module.id)])
+        )
+
+        self.assertRedirects(response, reverse('module_list'))
+        self.assertFalse(
+            ModuleDefinition.objects.filter(id=module.id).exists()
+        )
+        self.assertTrue(
+            AuditEvent.objects.filter(
+                operation='module.draft.delete',
+                resource_id=str(module.id),
+            ).exists()
+        )
+
+    def test_staff_cannot_open_delete(self):
+        self.login('owner')
+        self.client.post(
+            reverse('module_create'),
+            {'definition': json.dumps(MODULE_DEFINITION)},
+        )
+        module = ModuleDefinition.objects.get(key='equipment')
+
+        self.login('staff')
+        response = self.client.get(
+            reverse('module_delete', args=[str(module.id)])
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_active_module_cannot_be_deleted(self):
+        self.login('owner')
+        self.client.post(
+            reverse('module_create'),
+            {'definition': json.dumps(MODULE_DEFINITION)},
+        )
+        module = ModuleDefinition.objects.get(key='equipment')
+        self.activate_module(module)
+
+        response = self.client.post(
+            reverse('module_delete', args=[str(module.id)])
+        )
+        self.assertRedirects(
+            response,
+            reverse('module_preview', args=[str(module.id)]),
+        )
+        module.refresh_from_db()
+        self.assertEqual(module.status, 'active')
+
+    def test_foreign_tenant_delete_blocked(self):
+        self.login('owner')
+        self.client.post(
+            reverse('module_create'),
+            {'definition': json.dumps(MODULE_DEFINITION)},
+        )
+        self.login('other-owner')
+        self.client.post(
+            reverse('module_create'),
+            {'definition': json.dumps(MODULE_DEFINITION)},
+        )
+        foreign = ModuleDefinition.objects.get(
+            key='equipment',
+            tenant=self.other_tenant,
+        )
+
+        self.login('owner')
+        response = self.client.post(
+            reverse('module_delete', args=[str(foreign.id)])
+        )
+
+        self.assertRedirects(response, reverse('module_list'))
+        self.assertTrue(
+            ModuleDefinition.objects.filter(id=foreign.id).exists()
+        )

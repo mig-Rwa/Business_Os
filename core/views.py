@@ -17,7 +17,12 @@ from core.equipment import (
 )
 from core.fake_model import ChatIntent, ModelAdapterError
 from core.model_adapters import get_model_adapter
-from core.modules import create_module_draft, preview_module_draft, update_module_draft
+from core.modules import (
+    create_module_draft,
+    delete_module_draft,
+    preview_module_draft,
+    update_module_draft,
+)
 from core.registry import list_available_operations
 from core.models import Customer, Equipment, Membership, ModuleDefinition, Proposal
 from core.proposals import (
@@ -547,6 +552,39 @@ def module_edit(request, definition_id):
             'definition_json': json.dumps(module.definition, indent=2),
         },
     )
+
+
+@login_required
+def module_delete(request, definition_id):
+    context = _context(request)
+    principal = _principal(request)
+    try:
+        require_permission(principal, context, Permission.MODULE_DRAFT)
+    except AccessDenied:
+        raise PermissionDenied('Access denied') from None
+
+    try:
+        module = ModuleDefinition.objects.get(
+            pk=definition_id,
+            tenant_id=context.tenant_id,
+        )
+    except (ModuleDefinition.DoesNotExist, TypeError, ValueError):
+        messages.error(request, 'Module draft not found')
+        return redirect('module_list')
+
+    if request.method != 'POST':
+        return render(request, 'core/module_delete.html', {'module': module})
+
+    try:
+        delete_module_draft(principal, context, module.id)
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        return redirect('module_preview', definition_id=module.id)
+    except AccessDenied:
+        messages.error(request, 'Access denied')
+    else:
+        messages.success(request, 'Module draft deleted.')
+        return redirect('module_list')
 
 
 @login_required
